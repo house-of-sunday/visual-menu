@@ -77,8 +77,8 @@ const DEFAULT_LABELS = {
   reviewSupport: {
     en:
       "We know it can feel a bit awkward to ask, but your words make a huge " +
-      "difference for a small business like ours. As a thank you we'd love to " +
-      "offer you a coconut hydrate, perfect for staying hydrated in Bali.",
+      "difference for a small business like ours. We appreciate you, thank you " +
+      "for visiting us.",
   },
   reviewCta: { en: 'LEAVE A REVIEW' },
   // Dietary / preparation notes (localeNote in the schema). Deliberately NO

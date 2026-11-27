@@ -24,7 +24,7 @@ const DEFAULT_LABELS = {
   byoSupport: { en: 'Pick your protein, bases, sides, vegetables and more. Macros, weight and calories on every ingredient. Build your plate in our macro calculator.' },
   byoCta: { en: 'View BYO Menu' },
   reviewTitle: { en: 'Help us with a Review' },
-  reviewSupport: { en: "We know it can feel a bit awkward to ask, but your words make a huge difference for a small business like ours. As a thank you we'd love to offer you a coconut hydrate, perfect for staying hydrated in Bali." },
+  reviewSupport: { en: "We know it can feel a bit awkward to ask, but your words make a huge difference for a small business like ours. We appreciate you, thank you for visiting us." },
   reviewCta: { en: 'LEAVE A REVIEW' },
 };
 const LABELS = { ...DEFAULT_LABELS, ...(MENU.labels || {}) };
