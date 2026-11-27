@@ -270,7 +270,28 @@ function renderReviewCard() {
 function applyCardUrls() {
   const urls = MENU.urls || {};
   if (urls.byo) document.getElementById('byoCard').href = urls.byo;
-  if (urls.review) document.getElementById('reviewCard').href = urls.review;
+  applyReviewUrl();
+}
+
+// Per-language review destinations. Chinese guests don't use Google Maps;
+// they post on Xiaohongshu (RedNote), so the zh menu sends them to the House
+// of Sunday RedNote profile instead. Any language not listed here (or listed
+// with an empty value) keeps the Google review link: Sanity reviewUrl first,
+// then the hardcoded fallback href in index.html. Unlike the BYO link, this
+// one changes with the language toggle, so switchLang() re-applies it.
+const REVIEW_URL_BY_LANG = {
+  zh: '', // House of Sunday RedNote profile share link (xhslink.com/...)
+};
+const GOOGLE_REVIEW_FALLBACK = 'https://g.page/r/CdEIFKddGm8bEAI/review';
+
+function applyReviewUrl() {
+  const card = document.getElementById('reviewCard');
+  const google = (MENU.urls && MENU.urls.review) || GOOGLE_REVIEW_FALLBACK;
+  card.href = REVIEW_URL_BY_LANG[currentLang] || google;
+}
+
+function reviewPlatform() {
+  return REVIEW_URL_BY_LANG[currentLang] ? 'rednote' : 'google';
 }
 
 function renderLangButtons() {
@@ -308,6 +329,7 @@ function switchLang(lang) {
   renderTabLabels();
   renderByoCard();
   renderReviewCard();
+  applyReviewUrl();
   renderKitchenNote();
   renderPanel('food');
   renderPanel('drinks');
@@ -612,7 +634,8 @@ function init() {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: 'review_link_click',
-      menu_language: currentLang
+      menu_language: currentLang,
+      review_platform: reviewPlatform()
     });
   });
 
