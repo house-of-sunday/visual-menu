@@ -280,7 +280,8 @@ function applyCardUrls() {
 // then the hardcoded fallback href in index.html. Unlike the BYO link, this
 // one changes with the language toggle, so switchLang() re-applies it.
 const REVIEW_URL_BY_LANG = {
-  zh: '', // House of Sunday RedNote profile share link (xhslink.com/...)
+  // House of Sunday on Xiaohongshu (RedNote ID: houseofsunday).
+  zh: 'https://www.xiaohongshu.com/user/profile/6a4a0a9d000000000d034c01',
 };
 const GOOGLE_REVIEW_FALLBACK = 'https://g.page/r/CdEIFKddGm8bEAI/review';
 
