@@ -1,35 +1,36 @@
 /**
- * Build-time fetch: pulls the menu content from Sanity's isolated `menu`
- * dataset (project 12plpqm0 — the SAME project as sunday-website, but a
- * dataset created specifically for this site, with no content overlap with
- * `production`) and writes a plain generated JS file the static site loads.
+ * Build-time fetch: pulls the photo menu from Sanity's `production` dataset
+ * (project 12plpqm0, the same dataset the website's /menu reads) and writes a
+ * plain generated JS file the static site loads.
  *
- * Runs at Vercel build time (`npm run build`), never in the browser, so the
- * read token never reaches client-side code.
+ * Stage 4, "one dish, many menus": every dish lives once, as a dish card. The
+ * photo menu shows the cards ticked "Show on the photo menu" (showOnTableMenu),
+ * grouped and ordered as the Daytime and Dinner menus (structuredMenu) have
+ * them, with the same per-menu rules as /menu: a section appears on a menu when
+ * that menu is in its `menus`, and a dish when its `availability` includes the
+ * menu or is empty. Only Food and Drinks sections are drawn; a section left
+ * with no ticked dish is dropped.
  *
- * Dataset is hardcoded (never env-driven) so this can never be pointed at
- * `production` by a stray env var. See sunday-studio's migration script for
- * the matching isolation rationale.
+ * Runs at Vercel build time (`npm run build`), never in the browser. It reads
+ * WITHOUT a token: everything it needs is public in `production`, and a reader
+ * without a token never sees unpublished drafts, so only published content can
+ * reach the page. It only reads; it never writes to Sanity.
+ *
+ * Dataset is hardcoded (never env-driven) so a stray env var can never point
+ * this build somewhere else.
  */
 import { createClient } from '@sanity/client'
 import imageUrlBuilder from '@sanity/image-url'
 import { writeFileSync } from 'node:fs'
 
 const PROJECT_ID = '12plpqm0'
-const DATASET = 'menu'
-
-const token = process.env.SANITY_MENU_READ_TOKEN
-if (!token) {
-  console.error('ERROR: SANITY_MENU_READ_TOKEN is not set.')
-  process.exit(1)
-}
+const DATASET = 'production'
 
 const client = createClient({
   projectId: PROJECT_ID,
   dataset: DATASET,
   apiVersion: '2021-10-21',
-  token,
-  // Build-time script: always read fresh data, never the API CDN cache —
+  // Build-time script: always read fresh data, never the API CDN cache;
   // a stale cache here would silently ship outdated menu content.
   useCdn: false,
 })
@@ -42,26 +43,51 @@ if (client.config().dataset !== DATASET) {
 
 const urlFor = (source) => imageUrlBuilder(client).image(source)
 
-const QUERY = `*[_type == "visualMenuSection"] | order(displayOrder asc){
-  _id, key, tab, title, displayOrder,
-  "items": *[_type == "visualMenuItem" && references(^._id)] | order(displayOrder asc){
-    _id, name, description, tag, containsPork, porkOnRequest, halalBeef, halalChicken, note, displayOrder, image
+// The two menus, in switch order. The front end opens Dinner from the dinner
+// start (settings.dinnerService.opens) until 5am, Daytime otherwise.
+const MENU_TYPES = ['daytime', 'dinner']
+const SECTION_TYPES = ['food', 'drinks']
+
+// Same section and dish filters as sunday-website's /menu (MENU_QUERY_BY_TYPE),
+// plus the photo menu tick.
+const MENU_QUERY = `*[_type == "structuredMenu" && menuType == $menu][0]{
+  "sections": sections[$menu in @->menus]->{
+    _id, title, titleTranslations, "key": slug.current, sectionType,
+    "dishes": dishes[
+      @->showOnTableMenu == true &&
+      (!defined(@->availability) || count(@->availability) == 0 || $menu in @->availability)
+    ]->{
+      _id, name, description, specialNote, translations,
+      containsPork, porkOnRequest, halalBeef, halalChicken, preparationNote,
+      image{ asset, hotspot, crop }
+    }
   }
 }`
 
-const LABELS_QUERY = `*[_id == "visualMenuUiLabels"][0]{foodTab, drinksTab, ingredients, itemsCount, byoTitle, byoSupport, byoCta, byoUrl, reviewTitle, reviewSupport, reviewCta, reviewUrl, porkTag, porkOnRequestNote, halalBeefTag, halalChickenTag, kitchenNote}`
+const LABELS_QUERY = `*[_id == "tableMenuLabels"][0]{foodTab, drinksTab, daytimeMenu, dinnerMenu, ingredients, itemsCount, byoTitle, byoSupport, byoCta, byoUrl, reviewTitle, reviewSupport, reviewCta, reviewUrl, porkTag, porkOnRequestNote, halalBeefTag, halalChickenTag, kitchenNote}`
+
+const SETTINGS_QUERY = `*[_id == "settings"][0]{dinnerService}`
 
 // Adding a language = add its code here (and to the schema + front-end LOCALES).
 const LOCALES = ['en', 'zh', 'ru', 'id', 'ja', 'ko', 'ar']
+const TRANSLATED = LOCALES.filter((l) => l !== 'en')
 
-// English defaults keep the site building even before the labels singleton
-// exists in the dataset (and double as the en fallback shape).
+// Old ?section= keys from the `menu` dataset that differ from the production
+// slugs. Printed QR codes and shared links use them, so they keep working.
+const SECTION_ALIASES = { mains: 'lunch', matcha: 'japanese-matcha' }
+
+const DEFAULT_DINNER_START = '18:00'
+
+// English defaults keep the site rendering even if a label is emptied in the
+// Studio (and double as the en fallback shape).
 const DEFAULT_LABELS = {
   foodTab: { en: 'Food' },
   drinksTab: { en: 'Drinks' },
+  daytimeMenu: { en: 'Daytime menu' },
+  dinnerMenu: { en: 'Dinner menu' },
   ingredients: { en: 'Ingredients' },
   itemsCount: { en: 'items' },
-  // BYO end-of-menu card. byoTitle/byoSupport hold literal newlines — the
+  // BYO end-of-menu card. byoTitle/byoSupport hold literal newlines: the
   // front-end renders them with `white-space: pre-line`, so where a line
   // breaks is a per-language content decision, not markup.
   byoTitle: { en: 'Build Your Own\n(with macros)' },
@@ -81,9 +107,9 @@ const DEFAULT_LABELS = {
       "for visiting us.",
   },
   reviewCta: { en: 'LEAVE A REVIEW' },
-  // Dietary / preparation notes (localeNote in the schema). Deliberately NO
-  // English default: these switch on language by language, so a language
-  // shows the note only once its text is filled in Studio.
+  // Dietary / preparation notes. Deliberately NO English default: these
+  // switch on language by language, so a language shows the note only once
+  // its text is filled in Studio.
   porkTag: {},
   porkOnRequestNote: {},
   halalBeefTag: {},
@@ -101,11 +127,120 @@ const shapeLocale = (field, fallback = {}) =>
     ])
   )
 
+// Card fields: English is the card's own field, the other languages live in
+// translations.<lang>. Empty languages become null (the front end shows
+// English for names and descriptions).
+const cardLocale = (english, card, key) =>
+  Object.fromEntries(
+    LOCALES.map((loc) => [
+      loc,
+      loc === 'en' ? english || '' : card.translations?.[loc]?.[key] || null,
+    ])
+  )
+
+// The red special line ("Only on Saturdays"). Only for a dish whose note is
+// translated in at least one language (today only Feijoada), so the English
+// Special notes written for the website do not appear on the photo menu.
+// English: the shorter translations.en.specialNote when filled, else the
+// card's Special note.
+function shapeSpecialNote(card) {
+  if (!TRANSLATED.some((loc) => card.translations?.[loc]?.specialNote)) return null
+  const english = card.translations?.en?.specialNote || card.specialNote || ''
+  return cardLocale(english, card, 'specialNote')
+}
+
+// Photo: the card's crop is cut by the image URL (rect=); the crop point is
+// applied by the page as CSS object-position, the same way the website's dish
+// rows place it. Size and quality as before (800 wide, q80, auto format). A
+// photo wider than the 4:5 tile is asked for 1000 high instead, so the part
+// the tile shows keeps the same 800 x 1000 pixels as an upright photo, as far
+// as the file has them (fit=max never enlarges).
+function shapeImage(image) {
+  if (!image?.asset?._ref) return { img: null, imgPos: null }
+  const dims = image.asset._ref.match(/-(\d+)x(\d+)-[a-z]+$/)
+  const crop = image.crop || {}
+  const width = dims ? Number(dims[1]) * (1 - (crop.left || 0) - (crop.right || 0)) : 0
+  const height = dims ? Number(dims[2]) * (1 - (crop.top || 0) - (crop.bottom || 0)) : 0
+  const wide = width && height && width / height > 0.8
+  const sized = wide ? urlFor(image).height(1000) : urlFor(image).width(800)
+  const round = (v) => Math.round(v * 1000) / 10
+  return {
+    img: sized.fit('max').auto('format').quality(80).url(),
+    imgPos: image.hotspot ? `${round(image.hotspot.x)}% ${round(image.hotspot.y)}%` : null,
+  }
+}
+
+const shapeDish = (card) => ({
+  name: cardLocale(card.name, card, 'name'),
+  desc: card.description || TRANSLATED.some((l) => card.translations?.[l]?.description)
+    ? cardLocale(card.description, card, 'description')
+    : null,
+  tag: shapeSpecialNote(card),
+  // Language-independent facts; the text comes from the porkTag /
+  // porkOnRequestNote / halal labels, so each language switches on separately.
+  pork: Boolean(card.containsPork),
+  porkOnRequest: Boolean(card.containsPork && card.porkOnRequest),
+  halalBeef: Boolean(card.halalBeef),
+  halalChicken: Boolean(card.halalChicken),
+  // Preparation note: no English fallback (shown only where filled).
+  note: card.preparationNote ? shapeLocale(card.preparationNote) : null,
+  ...shapeImage(card.image),
+})
+
+const slugify = (s) =>
+  (s || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+
+function dinnerStartFrom(settings) {
+  const d = settings?.dinnerService
+  const valid = d?.enabled === true && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.opens || '')
+  return valid ? d.opens : DEFAULT_DINNER_START
+}
+
+function fail(message) {
+  console.error('BUILD FAILED:', message)
+  process.exit(1)
+}
+
 async function main() {
-  const [sections, labelsDoc] = await Promise.all([
-    client.fetch(QUERY),
+  const [menuDocs, labelsDoc, settings] = await Promise.all([
+    Promise.all(MENU_TYPES.map((menu) => client.fetch(MENU_QUERY, { menu }))),
     client.fetch(LABELS_QUERY),
+    client.fetch(SETTINGS_QUERY),
   ])
+
+  // Refuse to publish a broken page: Vercel keeps the last good deployment
+  // live when the build fails.
+  if (!labelsDoc) fail('the "Photo menu labels" document (tableMenuLabels) is missing.')
+
+  const dishes = {}
+  const menus = {}
+  MENU_TYPES.forEach((menuType, i) => {
+    const doc = menuDocs[i]
+    if (!doc) fail(`no "${menuType}" menu (structuredMenu) in "${DATASET}".`)
+    menus[menuType] = { food: [], drinks: [] }
+    const seenKeys = new Set()
+    for (const s of doc.sections || []) {
+      if (!s || !SECTION_TYPES.includes(s.sectionType)) continue
+      const key = s.key || slugify(s.title)
+      if (!key || seenKeys.has(key)) continue
+      const items = []
+      for (const card of s.dishes || []) {
+        if (!card?._id || !card.name) continue
+        if (!dishes[card._id]) dishes[card._id] = shapeDish(card)
+        if (!items.includes(card._id)) items.push(card._id)
+      }
+      if (!items.length) continue
+      seenKeys.add(key)
+      menus[menuType][s.sectionType].push({
+        key,
+        title: shapeLocale({ en: s.title, ...s.titleTranslations }),
+        items,
+      })
+    }
+    const count = SECTION_TYPES.reduce(
+      (n, t) => n + menus[menuType][t].reduce((m, sec) => m + sec.items.length, 0), 0)
+    if (!count) fail(`the "${menuType}" menu has no dish ticked "Show on the photo menu".`)
+  })
 
   const labels = Object.fromEntries(
     Object.entries(DEFAULT_LABELS).map(([key, fallback]) => [
@@ -114,52 +249,30 @@ async function main() {
     ])
   )
 
-  // Card destinations (language-independent, NOT locale fields, so shaped
-  // outside the labels/locale machinery). null when unset in Studio — the
-  // front-end then keeps the hardcoded fallback href already in index.html's
-  // markup, so an emptied field can never produce a dead button.
+  // Card destinations (language-independent, NOT locale fields). null when
+  // unset in Studio: the front-end then keeps the hardcoded fallback href in
+  // index.html's markup, so an emptied field can never produce a dead button.
   const urls = {
     byo: labelsDoc?.byoUrl || null,
     review: labelsDoc?.reviewUrl || null,
   }
 
-  const shapeItem = (item) => ({
-    name: shapeLocale(item.name),
-    desc: item.description ? shapeLocale(item.description) : null,
-    tag: item.tag ? shapeLocale(item.tag) : null,
-    // Language-independent facts; the text comes from the porkTag /
-    // porkOnRequestNote labels, so each language switches on separately.
-    pork: Boolean(item.containsPork),
-    porkOnRequest: Boolean(item.containsPork && item.porkOnRequest),
-    halalBeef: Boolean(item.halalBeef),
-    halalChicken: Boolean(item.halalChicken),
-    note: item.note ? shapeLocale(item.note) : null,
-    img: item.image
-      ? urlFor(item.image).width(800).fit('max').auto('format').quality(80).url()
-      : null,
-  })
+  const dinnerStart = dinnerStartFrom(settings)
 
-  const shapeSection = (s) => ({
-    key: s.key,
-    title: shapeLocale(s.title),
-    items: (s.items || []).map(shapeItem),
-  })
-
-  const food = sections.filter((s) => s.tab === 'food').map(shapeSection)
-  const drinks = sections.filter((s) => s.tab === 'drinks').map(shapeSection)
-
-  const itemCount = [...food, ...drinks].reduce((n, s) => n + s.items.length, 0)
+  for (const m of MENU_TYPES) {
+    const parts = SECTION_TYPES.map((t) =>
+      `${t}: ${menus[m][t].map((s) => `${s.key} (${s.items.length})`).join(', ')}`)
+    console.log(`${m} menu. ${parts.join('. ')}`)
+  }
   console.log(
-    `Fetched ${sections.length} section(s), ${itemCount} item(s) from dataset "${DATASET}".`
+    `Fetched ${Object.keys(dishes).length} dish(es) from dataset "${DATASET}". Dinner from ${dinnerStart}.`
   )
 
-  const out = `// AUTO-GENERATED by scripts/build-menu.mjs — do not edit by hand.\n` +
-    `window.MENU_DATA = ${JSON.stringify({ food, drinks, labels, urls }, null, 2)};\n`
+  const data = { menus, dishes, labels, urls, dinnerStart, sectionAliases: SECTION_ALIASES }
+  const out = `// AUTO-GENERATED by scripts/build-menu.mjs (dataset "${DATASET}"). Do not edit by hand.\n` +
+    `window.MENU_DATA = ${JSON.stringify(data, null, 2)};\n`
   writeFileSync(new URL('../menu-data.generated.js', import.meta.url), out)
   console.log('Wrote menu-data.generated.js')
 }
 
-main().catch((e) => {
-  console.error('BUILD FAILED:', e.message)
-  process.exit(1)
-})
+main().catch((e) => fail(e.message))

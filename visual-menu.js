@@ -1,15 +1,21 @@
 // House of Sunday — Visual Menu data + rendering
 //
-// Menu content is fetched from Sanity at build time (see scripts/build-menu.mjs)
-// and written to menu-data.generated.js as `window.MENU_DATA`, loaded before
-// this file. MENU_DATA shape: { food: [section], drinks: [section] } where
-// section = { key, title: {<locale>: string}, items: [item] } and
+// Menu content is fetched from Sanity (dataset "production", the dish cards)
+// at build time (see scripts/build-menu.mjs) and written to
+// menu-data.generated.js as `window.MENU_DATA`, loaded before this file.
+// MENU_DATA shape:
+//   menus:  { daytime: { food: [section], drinks: [section] }, dinner: {...} }
+//   dishes: { <card id>: item }   (each dish once, even when on both menus)
+//   labels, urls, dinnerStart ("HH:MM", Bali time), sectionAliases
+// section = { key, title: {<locale>: string}, items: [<card id>] } and
 // item = { name, desc, tag: {<locale>: string}|null, img: url|null,
+//          imgPos: "x% y%"|null (the card's crop point),
 //          pork: bool, porkOnRequest: bool, halalBeef: bool, halalChicken: bool,
 //          note: {<locale>: string}|null },
 // with one key per entry in SUPPORTED_LANGS below.
 
-const MENU = window.MENU_DATA || { food: [], drinks: [] };
+const MENU = window.MENU_DATA || { menus: {}, dishes: {} };
+const MENU_TYPES = ['daytime', 'dinner'];
 
 // UI labels (tab names, toggle copy, BYO card) come from the
 // visualMenuUiLabels singleton via the same generated file; hardcoded
@@ -18,6 +24,8 @@ const MENU = window.MENU_DATA || { food: [], drinks: [] };
 const DEFAULT_LABELS = {
   foodTab: { en: 'Food' },
   drinksTab: { en: 'Drinks' },
+  daytimeMenu: { en: 'Daytime menu' },
+  dinnerMenu: { en: 'Dinner menu' },
   ingredients: { en: 'Ingredients' },
   itemsCount: { en: 'items' },
   byoTitle: { en: 'Build Your Own\n(with macros)' },
@@ -38,7 +46,7 @@ const SUPPORTED_LANGS = ['en', 'zh', 'ru', 'id', 'ja', 'ko', 'ar'];
 // numerals; universal menu convention).
 const NO_SPACE_COUNT_LANGS = ['zh', 'ja', 'ko'];
 
-// ----- deep-link parameters (?lang= / ?section= / ?tab=) -----
+// ----- deep-link parameters (?lang= / ?section= / ?tab= / ?menu=) -----
 // Parsed at module load, BEFORE the first render, so a URL-specified language
 // is applied to the very first paint rather than flashing the stored/default
 // language and re-rendering.
@@ -47,11 +55,12 @@ const deepLink = (() => {
   try {
     params = new URLSearchParams(window.location.search);
   } catch {
-    return { lang: null, section: null, tab: null };
+    return { lang: null, section: null, tab: null, menu: null };
   }
   const rawLang = (params.get('lang') || '').trim().toLowerCase();
   const rawSection = (params.get('section') || '').trim().toLowerCase();
   const rawTab = (params.get('tab') || '').trim().toLowerCase();
+  const rawMenu = (params.get('menu') || '').trim().toLowerCase();
   return {
     // Only accept languages we actually ship; anything else is ignored so a
     // stale or hand-edited link degrades to normal behaviour.
@@ -62,7 +71,63 @@ const deepLink = (() => {
     // silently. When both ?tab= and ?section= are present and the section
     // resolves, section wins — it's the more specific instruction.
     tab: rawTab === 'food' || rawTab === 'drinks' ? rawTab : null,
+    // ?menu=daytime / ?menu=dinner opens that menu at any hour.
+    menu: MENU_TYPES.includes(rawMenu) ? rawMenu : null,
   };
+})();
+
+// ----- which menu opens (Daytime / Dinner) -----
+// Decided ONCE, on page load, and never flipped under a guest who is reading.
+// Bali time (Asia/Makassar, UTC+8, no summer time) whatever the phone's own
+// time zone: Dinner from the dinner start (settings.dinnerService.opens,
+// 18:00 by default) until 5am, Daytime from 5am. UTC+8 is computed directly
+// rather than through Intl's time zones, which some older phones lack.
+const DINNER_END_EARLY = 5 * 60; // 5am: the small hours still count as dinner
+function baliMinutesNow() {
+  const utcMinutes = Math.floor(Date.now() / 60000);
+  return (((utcMinutes + 8 * 60) % 1440) + 1440) % 1440;
+}
+function menuByClock() {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(MENU.dinnerStart || '');
+  const dinnerStart = m ? Number(m[1]) * 60 + Number(m[2]) : 18 * 60;
+  const now = baliMinutesNow();
+  return now >= dinnerStart || now < DINNER_END_EARLY ? 'dinner' : 'daytime';
+}
+
+// Sections of one menu and tab.
+function menuSections(menu, tab) {
+  return ((MENU.menus || {})[menu] || {})[tab] || [];
+}
+function menuHasDishes(menu) {
+  return menuSections(menu, 'food').length + menuSections(menu, 'drinks').length > 0;
+}
+
+// Old ?section= keys (from before the dish cards) map to today's keys.
+function canonicalSectionKey(value) {
+  return ((MENU.sectionAliases || {})[value]) || value;
+}
+function findSection(menu, key) {
+  for (const tab of ['food', 'drinks']) {
+    if (menuSections(menu, tab).some(s => s.key === key)) return tab;
+  }
+  return null;
+}
+
+// Precedence: ?menu= > the menu a ?section= link points into (when that
+// section is not on the clock's menu, e.g. ?section=breakfast at night: the
+// link is the more specific instruction) > the clock. A menu without dishes
+// (should never ship: the build refuses) falls back to the other one.
+let currentMenu = (() => {
+  let menu = deepLink.menu || menuByClock();
+  if (!deepLink.menu && deepLink.section) {
+    const key = canonicalSectionKey(deepLink.section);
+    if (!findSection(menu, key)) {
+      const other = MENU_TYPES.find(m => m !== menu && findSection(m, key));
+      if (other) menu = other;
+    }
+  }
+  if (!menuHasDishes(menu)) menu = MENU_TYPES.find(menuHasDishes) || menu;
+  return menu;
 })();
 
 // ----- visitor mode (?src=) -----
@@ -138,9 +203,12 @@ const SUN_PLACEHOLDER = `
     <svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 401.36 687.3"><path d="M342.187,336.698c.615-1.416-.564-2.966-2.092-2.742-41.383,6.065-44.903-7.291-81.427-8.774-.359-.015-.626-.358-.629-.717-.382-44.257,45.927-60.012,43.537-105.015-.397-5.486-3.154-17.374-9.41-19.594-1.246-.442-2.502.601-2.398,1.92,3.768,48.019-53.288,61.903-64.738,104.563-.159.593-.944.735-1.271.215-17.959-28.594,5.581-67.981,2.44-98.709-1.472-13.093-8.119-30.393-20.689-36.576-1.167-.574-2.496.454-2.184,1.717,16.344,66.237-35.406,80.535-22.797,134.385.132.565-.443,1.042-.97.798-31.775-14.751-31.36-27.422-36.926-59.334-3.896-14.246-13.404-42.43-29.206-43.623-1.358-.103-2.302,1.36-1.686,2.575,23.702,46.677-4.591,66.81,34.479,117.283.687.888,1.136,1.647,1.395,2.136.172.326.054.737-.261.928-17.605,10.707-41.156-1.897-60.876,2.354-9.032,1.947-19.251,7.7-24.934,16.212-.357.534-1.496,2.349-2.337,4.115-.722,1.517.79,3.132,2.362,2.539,42.387-15.99,51.901,19.075,92.374,14.223.628-.075,1.032.644.628,1.131-11.375,13.719-21.907,26.635-25.412,44.733-5.926,31.001,1.459,49.125-27.662,69.54-1.935,3.492,6.205,2.168,7.922,1.891,57.216-9.733,40.192-63.731,77.468-90.807.287-.208.701-.165.938.098,33.1,36.691-19.089,97.786,33.014,121.708,1.436.659,2.921-.809,2.332-2.274-21.549-53.633,23.363-75.259,9.948-119.845-.191-.636.512-1.161,1.054-.779,5.171,3.642,10.494,7.451,14.93,11.708,25.85,27.251,16.375,57.985,60.762,76.017,5.659,2.299,5.946.907,3.518-3.401-15.029-26.666-14.658-34.971-24.919-68.928-6.311-20.885-16.279-31.127-30.186-43.165-.35-.303-.315-.875.076-1.122,17.876-11.291,34.764-1.336,56.502-6.593,8.98-2.172,19.251-7.7,24.934-16.212.399-.598,1.778-2.799,2.622-4.741Z"/></svg>
   </div>`;
 
+// imgPos is the card's crop point (Sanity hotspot), placed the same way the
+// website's dish rows place it. It only moves a photo whose shape differs
+// from the 4:5 tile; an upright 4:5 photo fills the tile either way.
 const itemPhoto = (item, name) => item.img
   ? `<div class="item__photo">
-      <img loading="lazy" src="${item.img}" alt="${name}" />
+      <img loading="lazy" src="${item.img}" alt="${name}"${item.imgPos ? ` style="object-position: ${item.imgPos}"` : ''} />
     </div>`
   : SUN_PLACEHOLDER;
 
@@ -186,7 +254,7 @@ const itemCard = (item, sectionKey) => {
 };
 
 function renderPanel(type) {
-  const sections = MENU[type];
+  const sections = menuSections(currentMenu, type);
   const panel = document.getElementById('panel-' + type);
   panel.innerHTML = sections.map(s => `
     <div class="section" id="section-${type}-${s.key}">
@@ -194,7 +262,7 @@ function renderPanel(type) {
         <h2 class="section-head__title">${pick(s.title)}</h2>
         <div class="section-head__count">${itemsCountLabel(s.items.length)}</div>
       </div>
-      <div class="grid">${s.items.map(i => itemCard(i, s.key)).join('')}</div>
+      <div class="grid">${s.items.map(id => MENU.dishes[id]).filter(Boolean).map(i => itemCard(i, s.key)).join('')}</div>
     </div>
   `).join('');
 }
@@ -209,7 +277,7 @@ function scrollToSection(el, behavior = 'smooth') {
 }
 
 function renderChips(type) {
-  const sections = MENU[type];
+  const sections = menuSections(currentMenu, type);
   const chipsEl = document.getElementById('chips');
   chipsEl.innerHTML = sections.map((s, i) =>
     `<button class="chip" data-section="${s.key}" aria-current="${i === 0 ? 'true' : 'false'}">${pick(s.title)}</button>`
@@ -232,6 +300,36 @@ function renderChips(type) {
 function renderTabLabels() {
   document.querySelector('[data-tab="food"]').textContent = pick(LABELS.foodTab);
   document.querySelector('[data-tab="drinks"]').textContent = pick(LABELS.drinksTab);
+}
+
+// Daytime / Dinner switch under the logo. Words follow the language; the
+// open menu is aria-pressed.
+function renderMenuSwitch() {
+  document.querySelectorAll('.menu-switch__btn').forEach(b => {
+    b.textContent = pick(LABELS[b.dataset.menu + 'Menu']);
+    b.setAttribute('aria-pressed', String(b.dataset.menu === currentMenu));
+  });
+}
+
+// The guest taps the other menu: keep the language and the Food / Drinks
+// tab, redraw both panels and the chips for that menu, back to the top.
+function switchMenu(menu) {
+  if (menu === currentMenu || !MENU_TYPES.includes(menu) || !menuHasDishes(menu)) return;
+  const previousMenu = currentMenu;
+  currentMenu = menu;
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({
+    event: 'menu_switch',
+    menu: menu,
+    previous_menu: previousMenu,
+    menu_language: currentLang
+  });
+  renderMenuSwitch();
+  renderPanel('food');
+  renderPanel('drinks');
+  renderChips(currentTab);
+  setupScrollSpy();
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
 
 // End-of-menu BYO card (static markup in index.html, rendered once and on
@@ -328,6 +426,7 @@ function switchLang(lang) {
   syncDocumentLang();
   renderLangButtons();
   renderTabLabels();
+  renderMenuSwitch();
   renderByoCard();
   renderReviewCard();
   applyReviewUrl();
@@ -355,16 +454,17 @@ function switchTab(tab) {
 
 // ----- deep-link target resolution -----
 // ?section= accepts either a tab name ("food" / "drinks") or an individual
-// section key ("coffee", "lunch", ...). Section keys are language-independent
-// (they come from Sanity), so a link keeps working in every language.
-// Unknown values resolve to null and are ignored — the page just loads normally.
+// section key ("coffee", "lunch", ...; old keys such as "mains" and "matcha"
+// via MENU.sectionAliases). Section keys are language-independent (they come
+// from Sanity), so a link keeps working in every language. The open menu was
+// already chosen with the section in mind (see currentMenu). Unknown values
+// resolve to null and are ignored: the page just loads normally.
 function resolveSectionTarget(value) {
   if (!value) return null;
   if (value === 'food' || value === 'drinks') return { tab: value, sectionKey: null };
-  for (const tab of ['food', 'drinks']) {
-    if ((MENU[tab] || []).some(s => s.key === value)) return { tab, sectionKey: value };
-  }
-  return null;
+  const key = canonicalSectionKey(value);
+  const tab = findSection(currentMenu, key);
+  return tab ? { tab, sectionKey: key } : null;
 }
 
 // Applied once, at the end of init(), so panels are already rendered and the
@@ -590,6 +690,7 @@ function init() {
   initVisitorMode();
   // Render both panels (we just hide the inactive one)
   renderTabLabels();
+  renderMenuSwitch();
   renderByoCard();
   renderReviewCard();
   renderKitchenNote();
@@ -603,6 +704,10 @@ function init() {
   renderLangButtons();
   document.querySelectorAll('.lang-btn').forEach(b => {
     b.addEventListener('click', () => switchLang(b.dataset.lang));
+  });
+
+  document.querySelectorAll('.menu-switch__btn').forEach(b => {
+    b.addEventListener('click', () => switchMenu(b.dataset.menu));
   });
 
   // Tabs: swap aria-selected and switch panels. Scoped to role="tab": the
