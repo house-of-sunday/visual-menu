@@ -306,6 +306,14 @@
     font-family: var(--font-script); font-size: 22px;
     color: var(--hos-sun); line-height: 1; margin-top: 4px;
   }
+  /* A dish's special line ("Only on Saturdays") belongs to the dish: it sits
+     directly under the name, above the Ingredients button, in every language.
+     Name and line are grouped so the card's 10px row gap does not open
+     between them; the name drops its two-line reserve here, since name plus
+     line already fill more than two lines of height. */
+  .item__head { display: flex; flex-direction: column; }
+  .item .item__head .item__name { min-height: 0; }   /* beats :lang(ar) .item__name */
+  .item__tag--special { margin-top: 3px; }
 
   /* ----- CJK/Hangul legibility ----- */
   /* zh/ja/ko render in system fallback fonts (the brand fonts have no CJK

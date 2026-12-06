@@ -59,7 +59,8 @@ const MENU_QUERY = `*[_type == "structuredMenu" && menuType == $menu][0]{
     ]->{
       _id, name, description, specialNote, translations,
       containsPork, porkOnRequest, halalBeef, halalChicken, preparationNote,
-      image{ asset, hotspot, crop }
+      image{ asset, hotspot, crop },
+      tableMenuImage{ asset, hotspot, crop }
     }
   }
 }`
@@ -149,6 +150,12 @@ function shapeSpecialNote(card) {
   return cardLocale(english, card, 'specialNote')
 }
 
+// Which photo: the card's optional "Upright photo for the photo menu"
+// (tableMenuImage) when it has one, otherwise the card's own photo (image),
+// the one the website shows. Each comes with its own crop and crop point.
+const tableMenuPhoto = (card) =>
+  card.tableMenuImage?.asset?._ref ? card.tableMenuImage : card.image
+
 // Photo: the card's crop is cut by the image URL (rect=); the crop point is
 // applied by the page as CSS object-position, the same way the website's dish
 // rows place it. Size and quality as before (800 wide, q80, auto format). A
@@ -184,7 +191,7 @@ const shapeDish = (card) => ({
   halalChicken: Boolean(card.halalChicken),
   // Preparation note: no English fallback (shown only where filled).
   note: card.preparationNote ? shapeLocale(card.preparationNote) : null,
-  ...shapeImage(card.image),
+  ...shapeImage(tableMenuPhoto(card)),
 })
 
 const slugify = (s) =>

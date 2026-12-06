@@ -237,7 +237,10 @@ const itemCard = (item, sectionKey) => {
             aria-label="Open photo of ${safeName}">
       ${itemPhoto(item, safeName)}
     </button>
-    <h3 class="item__name">${name}</h3>
+    ${tag ? `<div class="item__head">
+      <h3 class="item__name">${name}</h3>
+      <div class="item__tag item__tag--special">${tag}</div>
+    </div>` : `<h3 class="item__name">${name}</h3>`}
     ${desc ? `<details class="item__details">
       <summary class="item__toggle">
         <span class="item__toggle-label">${pick(LABELS.ingredients)}</span>
@@ -245,7 +248,6 @@ const itemCard = (item, sectionKey) => {
       </summary>
       <p class="item__desc">${desc}</p>
     </details>` : ''}
-    ${tag ? `<div class="item__tag">${tag}</div>` : ''}
     ${porkTag ? `<div class="item__tag item__tag--diet">${porkTag}</div>` : ''}
     ${halalTags.map(t => `<div class="item__tag item__tag--diet">${t}</div>`).join('')}
     ${porkNote ? `<p class="item__desc">${porkNote}</p>` : ''}
