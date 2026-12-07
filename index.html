@@ -17,6 +17,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#D5C6B2" />
   <link rel="icon" type="image/png" href="assets/logos/hos-sun-mark-transparent.png" />
+  <!-- iPad home screen app: staff add the menu to the home screen and it
+       opens full screen, without Safari's address bar. A normal browser
+       ignores these. iOS has no "Sand" status bar: black-translucent lets the
+       Sand page show behind the clock. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sunday Menu" />
+  <link rel="apple-touch-icon" href="assets/logos/apple-touch-icon.png" />
   <link rel="stylesheet" href="colors_and_type.css" />
   <!-- Arabic face. Google Fonts serves it split by unicode-range, and every
        stack lists it AFTER the Latin brand font, so the Arabic subset is only
@@ -732,6 +741,220 @@
     outline: 2px solid var(--hos-ink);
     outline-offset: 2px;
   }
+
+  /* Set by visual-menu.js for the instant the page switches between the
+     phone page and the wide layout (an iPad being rotated), so size changes
+     land at once instead of easing. Never present otherwise. */
+  .is-switching-layout *,
+  .is-switching-layout *::before,
+  .is-switching-layout *::after { transition: none !important; }
+
+  /* Lightbox arrows (previous / next dish). They exist only in the wide
+     layout below; on phones they are never drawn. */
+  .lb__nav { display: none; }
+
+  /* ============================================================
+     WIDE LAYOUT: iPad held sideways (and desktop browsers)
+     ------------------------------------------------------------
+     Everything for the sideways iPad sits behind this one query, so the
+     phone page and the portrait iPad are untouched. min-height keeps big
+     phones held sideways (932 x 430) on the phone page. The same query is
+     WIDE_QUERY in visual-menu.js: change both together.
+
+     The header becomes a rail on the left (on the right in Arabic: the
+     grid mirrors with dir="rtl"), the dishes fill the rest, and the photo
+     grid goes to 3 columns (4 from 1280px wide).
+     ============================================================ */
+  @media (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+    :root {
+      --rail-w: 280px;
+      --wide-max: 1720px;                  /* rail + 1440px of dishes */
+      /* Left edge of the centred page on screens wider than --wide-max. */
+      --wide-edge: max(0px, calc((100vw - var(--wide-max)) / 2));
+    }
+
+    /* Home screen app: the page draws under the iPad's status bar. A Sand
+       strip keeps the clock on Sand while photos scroll beneath it. Zero
+       height in a normal browser (no inset there). */
+    body::before {
+      content: ""; position: fixed; z-index: 35;
+      top: 0; left: 0; right: 0;
+      height: env(safe-area-inset-top);
+      background: var(--hos-sand);
+    }
+
+    .shell {
+      max-width: var(--wide-max);
+      display: grid;
+      grid-template-columns: var(--rail-w) minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto auto;  /* dishes / end cards / footer */
+      align-items: start;
+    }
+    body.is-visitor .shell { padding-bottom: env(safe-area-inset-bottom); }
+
+    /* ----- rail ----- */
+    .head {
+      grid-column: 1; grid-row: 1 / span 3;
+      position: sticky; top: 0;
+      height: 100vh; height: 100dvh;
+      overflow-y: auto; overscroll-behavior: contain;
+      scrollbar-width: none;
+      padding: calc(32px + env(safe-area-inset-top)) 24px 28px;
+      border-inline-end: 1px solid var(--hos-line);
+    }
+    .head::-webkit-scrollbar { display: none; }
+    /* Visitor mode: room for the Location and Book / Order buttons. */
+    body.is-visitor .head {
+      padding-bottom: calc(148px + env(safe-area-inset-bottom));
+    }
+
+    .head__brand { justify-content: flex-start; padding-bottom: 0; }
+    /* The logo image has ~16px of empty space at each side: pull it out so
+       the letters line up with the rail's other content. */
+    .head__brand-mark { width: 220px; margin-inline-start: -16px; }
+    /* The logo image keeps ~18px of empty space under the letters at this
+       size, so the switch needs no extra gap above it. */
+    .menu-switch {
+      justify-content: flex-start; flex-wrap: wrap;
+      gap: 4px 18px;
+      margin-top: 0;
+      padding-bottom: 18px;
+    }
+    .menu-switch__btn { font-size: 12px; }
+    .lang-toggle {
+      justify-content: flex-start;
+      gap: 8px 6px;
+      padding-bottom: 20px;
+    }
+    /* The pills keep their left-to-right order in Arabic, but line up with
+       the mirrored rail. */
+    [dir="rtl"] .lang-toggle { justify-content: flex-end; }
+    .lang-btn { font-size: 12px; padding: 6px 9px; }
+    .tabs { padding-bottom: 20px; }
+
+    /* Sections: today's chips, stacked. */
+    .chips {
+      flex-direction: column; align-items: stretch;
+      gap: 8px;
+      margin: 0; padding: 20px 0 0;
+      overflow: visible;
+      border-bottom: 0;
+    }
+    .chip {
+      text-align: start;
+      white-space: normal;
+      font-size: 16px; line-height: 1.2;
+      padding: 10px 14px;
+    }
+
+    /* ----- dishes ----- */
+    main { grid-column: 2 / 4; grid-row: 1; min-width: 0; }
+    .panel { padding: calc(36px + env(safe-area-inset-top)) 40px 72px; }
+    .section + .section { margin-top: 88px; }
+    .section-head { margin-bottom: 24px; }
+    .section-head__title { font-size: 40px; }
+    .section-head__count { font-size: 12px; }
+    .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 40px 28px;
+    }
+    .item { gap: 12px; }
+    /* Sized up a little to read at arm's length. The CJK and Arabic bumps
+       above are restated so they keep their lead over the Latin sizes. */
+    .item__name { font-size: 13px; }
+    .item__toggle { font-size: 14px; padding: 6px 12px; }
+    .item__desc { font-size: 12px; }
+    .item__tag--diet { font-size: 13px; }
+    :lang(zh) .item__name, :lang(ja) .item__name, :lang(ko) .item__name { font-size: 14.5px; }
+    :lang(zh) .item__toggle, :lang(ja) .item__toggle, :lang(ko) .item__toggle { font-size: 15px; }
+    :lang(zh) .item__desc, :lang(ja) .item__desc, :lang(ko) .item__desc { font-size: 13.5px; }
+    :lang(zh) .section-head__count, :lang(ja) .section-head__count, :lang(ko) .section-head__count { font-size: 13px; }
+    :lang(zh) .menu-switch__btn, :lang(ja) .menu-switch__btn, :lang(ko) .menu-switch__btn { font-size: 13px; }
+    :lang(ar) .item__name { font-size: 15.5px; }
+    :lang(ar) .item__toggle { font-size: 14.5px; }
+    :lang(ar) .item__desc { font-size: 14px; }
+    :lang(ar) .section-head__count { font-size: 14px; }
+    :lang(ar) .menu-switch__btn { font-size: 14px; }
+
+    /* ----- end of the menu: the two cards side by side ----- */
+    .byo-card {
+      align-self: stretch;                 /* same height, buttons level */
+      display: flex; flex-direction: column;
+      margin: 0 0 56px;
+      padding: 28px 28px 30px;
+    }
+    .byo-card--last { margin-bottom: 56px; }
+    #byoCard { grid-column: 2; grid-row: 2; margin-inline: 40px 14px; }
+    #reviewCard { grid-column: 3; grid-row: 2; margin-inline: 14px 40px; }
+    /* Visitor mode has no review card: the one card sits centred. */
+    body.is-visitor #byoCard {
+      grid-column: 2 / 4; justify-self: center;
+      width: min(560px, calc(100% - 80px));
+      margin-inline: 0;
+    }
+    .byo-card__support { font-size: 12px; }
+    .tab--card-cta { margin-top: auto; }
+    .foot { grid-column: 2 / 4; grid-row: 3; margin: 0 40px; }
+
+    /* ----- visitor mode: the two buttons at the bottom of the rail ----- */
+    .visit-bar {
+      left: var(--wide-edge); right: auto;
+      width: calc(var(--rail-w) - 1px);    /* leaves the rail's edge line */
+      max-width: none; margin: 0;
+      grid-template-columns: minmax(0, 1fr);
+      padding: var(--space-3) 24px;
+      padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    }
+    [dir="rtl"] .visit-bar { left: auto; right: var(--wide-edge); }
+
+    /* ----- lightbox ----- */
+    /* The photo takes the height of the screen; arrows step through the
+       dishes. --lb-w is the drawn photo width (set by visual-menu.js) so the
+       name starts at the photo's edge, as on phones. */
+    .lb__img {
+      max-width: calc(100vw - 232px);      /* clear of the two arrows */
+      max-height: 85vh;
+    }
+    .lb__header { width: var(--lb-w, 60vh); max-width: calc(100vw - 232px); padding: 0; }
+    .lb__name { font-size: 14px; max-width: 100%; }
+    :lang(zh) .lb__name, :lang(ja) .lb__name, :lang(ko) .lb__name { font-size: 15.5px; }
+    :lang(ar) .lb__name { font-size: 16.5px; }
+    .lb__close {
+      top: calc(env(safe-area-inset-top) + 12px);
+      right: calc(env(safe-area-inset-right) + 16px);
+      width: 64px; height: 64px;
+      font-size: 48px;
+    }
+    [dir="rtl"] .lb__close { left: calc(env(safe-area-inset-left) + 16px); }
+
+    .lb__nav {
+      position: absolute; top: 50%; z-index: 2;
+      width: 84px; height: 132px; margin-top: -66px;
+      display: flex; align-items: center; justify-content: center;
+      -webkit-appearance: none; appearance: none;
+      background: transparent; border: 0; border-radius: 0; padding: 0;
+      color: var(--hos-salt);
+      cursor: pointer;
+      transition: opacity 120ms ease, transform 80ms ease;
+    }
+    .lb__nav[hidden] { display: none; }
+    .lb__nav svg { width: 30px; height: 60px; display: block; }
+    .lb__nav--prev { left: calc(env(safe-area-inset-left) + 8px); }
+    .lb__nav--next { right: calc(env(safe-area-inset-right) + 8px); }
+    /* Arabic reads right to left: "next" is on the left, arrows flipped. */
+    [dir="rtl"] .lb__nav--prev { left: auto; right: calc(env(safe-area-inset-right) + 8px); }
+    [dir="rtl"] .lb__nav--next { right: auto; left: calc(env(safe-area-inset-left) + 8px); }
+    [dir="rtl"] .lb__nav svg { transform: scaleX(-1); }
+    .lb__nav:hover  { opacity: 0.75; }
+    .lb__nav:active { transform: scale(0.92); }
+    .lb__nav:focus-visible {
+      outline: 2px solid var(--hos-salt);
+      outline-offset: -6px;
+    }
+  }
+  @media (min-width: 1280px) and (min-height: 600px) and (orientation: landscape) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
 </style>
 </head>
 <body>
@@ -853,6 +1076,13 @@
 <!-- ============= LIGHTBOX ============= -->
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="lbName" tabindex="-1">
   <button class="lb__close" id="lbClose" type="button" aria-label="Close image">&times;</button>
+  <!-- Previous / next dish: drawn only in the wide (sideways iPad) layout. -->
+  <button class="lb__nav lb__nav--prev" id="lbPrev" type="button" aria-label="Previous dish">
+    <svg viewBox="0 0 30 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 6 7 30l16 24"/></svg>
+  </button>
+  <button class="lb__nav lb__nav--next" id="lbNext" type="button" aria-label="Next dish">
+    <svg viewBox="0 0 30 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6l16 24L7 54"/></svg>
+  </button>
   <div class="lb__header">
     <h3 class="lb__name" id="lbName"></h3>
   </div>

@@ -162,17 +162,24 @@ const tableMenuPhoto = (card) =>
 // photo wider than the 4:5 tile is asked for 1000 high instead, so the part
 // the tile shows keeps the same 800 x 1000 pixels as an upright photo, as far
 // as the file has them (fit=max never enlarges).
+//
+// imgLg is the same photo at twice that size (1600 wide, or 2000 high for a
+// wide photo), same crop, format and quality. Only the lightbox of the wide
+// (sideways iPad) layout loads it; the grid and the phone page keep img.
+// fit=max: a file smaller than 1600 wide comes back at its own full size.
 function shapeImage(image) {
-  if (!image?.asset?._ref) return { img: null, imgPos: null }
+  if (!image?.asset?._ref) return { img: null, imgLg: null, imgPos: null }
   const dims = image.asset._ref.match(/-(\d+)x(\d+)-[a-z]+$/)
   const crop = image.crop || {}
   const width = dims ? Number(dims[1]) * (1 - (crop.left || 0) - (crop.right || 0)) : 0
   const height = dims ? Number(dims[2]) * (1 - (crop.top || 0) - (crop.bottom || 0)) : 0
   const wide = width && height && width / height > 0.8
   const sized = wide ? urlFor(image).height(1000) : urlFor(image).width(800)
+  const sizedLg = wide ? urlFor(image).height(2000) : urlFor(image).width(1600)
   const round = (v) => Math.round(v * 1000) / 10
   return {
     img: sized.fit('max').auto('format').quality(80).url(),
+    imgLg: sizedLg.fit('max').auto('format').quality(80).url(),
     imgPos: image.hotspot ? `${round(image.hotspot.x)}% ${round(image.hotspot.y)}%` : null,
   }
 }

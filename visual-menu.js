@@ -9,6 +9,7 @@
 //   labels, urls, dinnerStart ("HH:MM", Bali time), sectionAliases
 // section = { key, title: {<locale>: string}, items: [<card id>] } and
 // item = { name, desc, tag: {<locale>: string}|null, img: url|null,
+//          imgLg: url|null (sharper photo, wide-layout lightbox only),
 //          imgPos: "x% y%"|null (the card's crop point),
 //          pork: bool, porkOnRequest: bool, halalBeef: bool, halalChicken: bool,
 //          note: {<locale>: string}|null },
@@ -40,6 +41,14 @@ const LABELS = { ...DEFAULT_LABELS, ...(MENU.labels || {}) };
 // Adding a language = add its code here, a pill in index.html, and the
 // locale in the schema + build script.
 const SUPPORTED_LANGS = ['en', 'zh', 'ru', 'id', 'ja', 'ko', 'ar'];
+
+// ----- wide layout (iPad held sideways, desktop browsers) -----
+// The same query as the wide block at the end of index.html's CSS: change
+// both together. Phones and portrait iPads never match it, and everything
+// wide-only below asks isWide() first.
+const WIDE_QUERY = '(min-width: 900px) and (min-height: 600px) and (orientation: landscape)';
+const wideMq = window.matchMedia(WIDE_QUERY);
+const isWide = () => wideMq.matches;
 
 // Counters that attach directly to the number: CJK (「4款」,「4品」) and
 // Korean ("4가지" — 한글 맞춤법 §43 permits attaching counters to Arabic
@@ -233,6 +242,7 @@ const itemCard = (item, sectionKey) => {
             data-name="${safeName}"
             data-desc="${safeDesc}"
             ${item.img ? `data-img="${item.img}"` : ''}
+            ${item.img && item.imgLg ? `data-img-lg="${item.imgLg}"` : ''}
             ${tag ? `data-tag="${safeTag}"` : ''}
             aria-label="Open photo of ${safeName}">
       ${itemPhoto(item, safeName)}
@@ -269,13 +279,37 @@ function renderPanel(type) {
   `).join('');
 }
 
+// How far below the top of the screen a section title lands. Phone page: just
+// under the sticky header. Wide layout: there is no top header (the header is
+// the side rail, as tall as the screen), so the title lands where the first
+// title sits when the page opens: the dish area's own top padding.
+function widePanelTop() {
+  const panel = document.getElementById('panel-' + currentTab);
+  return (panel && parseFloat(getComputedStyle(panel).paddingTop)) || 36;
+}
+function sectionLandingOffset() {
+  if (isWide()) return widePanelTop();
+  return document.querySelector('.head').getBoundingClientRect().height + 8;
+}
+
 // Scroll a section clear of the sticky header. Shared by chip clicks and
 // deep-linking so both land identically — a native anchor jump (#id) does NOT
 // account for the sticky header and leaves the heading hidden underneath it.
 function scrollToSection(el, behavior = 'smooth') {
-  const headerH = document.querySelector('.head').getBoundingClientRect().height;
-  const y = el.getBoundingClientRect().top + window.scrollY - headerH - 8;
+  const y = el.getBoundingClientRect().top + window.scrollY - sectionLandingOffset();
   window.scrollTo({ top: y, behavior });
+}
+
+// Wide layout: the sections are a list in the rail. If the list is ever
+// taller than the screen the rail scrolls on its own, so keep the active
+// section in sight. Moves only the rail, never the page.
+function revealChipInRail(chip) {
+  const rail = document.querySelector('.head');
+  if (!chip || rail.scrollHeight <= rail.clientHeight) return;
+  const r = rail.getBoundingClientRect();
+  const c = chip.getBoundingClientRect();
+  if (c.top < r.top + 8) rail.scrollTop -= r.top + 8 - c.top;
+  else if (c.bottom > r.bottom - 8) rail.scrollTop += c.bottom - (r.bottom - 8);
 }
 
 function renderChips(type) {
@@ -291,7 +325,8 @@ function renderChips(type) {
       chipsEl.querySelectorAll('.chip').forEach(other =>
         other.setAttribute('aria-current', other === c ? 'true' : 'false')
       );
-      c.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
+      if (isWide()) revealChipInRail(c);
+      else c.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
       // Jump to the corresponding section
       const el = document.getElementById(`section-${currentTab}-${c.dataset.section}`);
       if (el) scrollToSection(el, 'smooth');
@@ -524,7 +559,11 @@ let scrollSpyObserver = null;
 
 function setupScrollSpy() {
   if (scrollSpyObserver) scrollSpyObserver.disconnect();
-  const headerH = Math.round(document.querySelector('.head').getBoundingClientRect().height);
+  // Wide layout: no top header, so the band starts just above where a
+  // tapped section's title lands (see sectionLandingOffset).
+  const headerH = isWide()
+    ? Math.max(0, Math.round(widePanelTop()) - 8)
+    : Math.round(document.querySelector('.head').getBoundingClientRect().height);
   const bandHeight = Math.round(window.innerHeight * 0.25);
   const bottomMargin = Math.max(0, window.innerHeight - headerH - bandHeight);
   scrollSpyObserver = new IntersectionObserver((entries) => {
@@ -536,6 +575,7 @@ function setupScrollSpy() {
         document.querySelectorAll('#chips .chip').forEach(c =>
           c.setAttribute('aria-current', c.dataset.section === sectionKey ? 'true' : 'false')
         );
+        if (isWide()) revealChipInRail(document.querySelector('#chips .chip[aria-current="true"]'));
       }
     });
   }, { rootMargin: `-${headerH}px 0px -${bottomMargin}px 0px`, threshold: 0 });
@@ -551,12 +591,88 @@ window.addEventListener('resize', () => {
   scrollSpyResizeTimer = setTimeout(setupScrollSpy, 200);
 });
 
+// ----- rotating the iPad (phone page <-> wide layout) -----
+// The two layouts put the same dish at very different scroll positions, so
+// the guest's place is remembered as "the first dish on screen" (section +
+// position in it, which survives a redraw) and restored after the switch.
+let layoutIsWide = isWide();
+let placeAnchor = null;
+let placeTimer = null;
+// Where a rotation put the page. Until the guest scrolls away from it, the
+// remembered dish is kept as it was: the two grids have different rows, so
+// re-reading it after each turn would creep a row back on every rotation.
+let placeHeldAtY = null;
+
+function rememberPlace() {
+  placeTimer = null;
+  if (isWide() !== layoutIsWide) return;   // mid-rotation: keep the place from before it
+  if (placeHeldAtY !== null) {
+    if (Math.abs(window.scrollY - placeHeldAtY) < 4) return;
+    placeHeldAtY = null;
+  }
+  placeAnchor = null;
+  if (window.scrollY < 4) return;          // at the top: stay at the top
+  const line = sectionLandingOffset();
+  const items = document.querySelectorAll(`#panel-${currentTab} .item`);
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].getBoundingClientRect().bottom > line) {
+      const section = items[i].closest('.section');
+      placeAnchor = {
+        tab: currentTab,
+        sectionId: section.id,
+        index: [...section.querySelectorAll('.item')].indexOf(items[i]),
+      };
+      return;
+    }
+  }
+}
+window.addEventListener('scroll', () => {
+  if (!placeTimer) placeTimer = setTimeout(rememberPlace, 120);
+}, { passive: true });
+
+function onLayoutChange() {
+  // The chips, tabs and pills have a short CSS transition and change size
+  // between the two layouts. Left running, the header would still be
+  // mid-resize while it is measured below, so finish the change at once.
+  const root = document.documentElement;
+  root.classList.add('is-switching-layout');
+  try {
+    layoutIsWide = isWide();
+    setupScrollSpy();
+    fitLightboxPhoto();
+    restorePlace();
+  } finally {
+    root.classList.remove('is-switching-layout');
+  }
+}
+
+function restorePlace() {
+  const a = placeAnchor;
+  if (!a || a.tab !== currentTab) return;
+  const section = document.getElementById(a.sectionId);
+  const item = section && section.querySelectorAll('.item')[a.index];
+  if (!item) return;
+  const y = item.getBoundingClientRect().top + window.scrollY - sectionLandingOffset();
+  window.scrollTo({ top: Math.max(0, y), behavior: 'instant' in window ? 'instant' : 'auto' });
+  placeHeldAtY = window.scrollY;
+  const key = a.sectionId.split('-').slice(2).join('-');
+  document.querySelectorAll('#chips .chip').forEach(c =>
+    c.setAttribute('aria-current', String(c.dataset.section === key))
+  );
+  if (isWide()) revealChipInRail(document.querySelector('#chips .chip[aria-current="true"]'));
+}
+if (wideMq.addEventListener) wideMq.addEventListener('change', onLayoutChange);
+else if (wideMq.addListener) wideMq.addListener(onLayoutChange);   // older Safari
+
 // ----- lightbox -----
 let lbReturnFocus = null;
+// Wide layout only: the photos of the open tab in menu order (tiles without
+// a photo are not in it), and where the lightbox is in that list.
+let lbCards = [];
+let lbIndex = -1;
+let lbSharpLoader = null;
 
-function openLightbox(card) {
-  if (!card.dataset.img) return; // no photo yet — nothing to zoom into
-  const lb = document.getElementById('lb');
+function fillLightbox(card) {
   document.getElementById('lbImg').src  = card.dataset.img;
   document.getElementById('lbImg').alt  = card.dataset.name;
   document.getElementById('lbName').textContent = card.dataset.name;
@@ -564,6 +680,73 @@ function openLightbox(card) {
   const tagEl = document.getElementById('lbTag');
   if (card.dataset.tag) { tagEl.textContent = card.dataset.tag; tagEl.hidden = false; }
   else { tagEl.hidden = true; }
+  lbSharpLoader = null;
+  if (isWide()) loadSharperPhoto(card);
+}
+
+// Wide layout: the grid photo (already loaded) shows at once, then the
+// sharper version takes its place when it has arrived. Phones never ask for it.
+function loadSharperPhoto(card) {
+  const sharp = card.dataset.imgLg;
+  if (!sharp || sharp === card.dataset.img) return;
+  const loader = new Image();
+  lbSharpLoader = loader;
+  const swap = () => {
+    if (lbSharpLoader !== loader) return;   // the guest has moved to another dish
+    document.getElementById('lbImg').src = sharp;
+  };
+  loader.onload = () => (loader.decode ? loader.decode().then(swap, swap) : swap());
+  loader.src = sharp;
+}
+
+// Wide layout: size the photo to the screen (as tall as fits, 85% of the
+// height) whatever the file's own size, and tell the CSS how wide it is drawn
+// so the dish name starts at the photo's edge. Phone page: nothing is set.
+function fitLightboxPhoto() {
+  const lb = document.getElementById('lb');
+  const img = document.getElementById('lbImg');
+  if (!isWide() || !lb.classList.contains('is-open') || !img.naturalWidth) {
+    img.style.width = '';
+    img.style.height = '';
+    lb.style.removeProperty('--lb-w');
+    return;
+  }
+  const scale = Math.min(
+    (lb.clientHeight * 0.85) / img.naturalHeight,
+    (lb.clientWidth - 232) / img.naturalWidth
+  );
+  const w = Math.floor(img.naturalWidth * scale);
+  img.style.width = w + 'px';
+  img.style.height = Math.floor(img.naturalHeight * scale) + 'px';
+  lb.style.setProperty('--lb-w', w + 'px');
+}
+
+function updateLightboxNav() {
+  document.getElementById('lbPrev').hidden = lbIndex <= 0;
+  document.getElementById('lbNext').hidden = lbIndex < 0 || lbIndex >= lbCards.length - 1;
+}
+
+// Wide layout: previous / next dish in the open tab, across sections.
+function stepLightbox(delta) {
+  if (!isWide() || !document.getElementById('lb').classList.contains('is-open')) return;
+  const card = lbCards[lbIndex + delta];
+  if (!card) return;
+  lbIndex += delta;
+  fillLightbox(card);
+  updateLightboxNav();
+  // Have the neighbours' photos ready so the next step shows at once.
+  [lbCards[lbIndex - 1], lbCards[lbIndex + 1]].forEach(n => {
+    if (n) new Image().src = n.dataset.img;
+  });
+}
+
+function openLightbox(card) {
+  if (!card.dataset.img) return; // no photo yet — nothing to zoom into
+  const lb = document.getElementById('lb');
+  lbCards = [...document.querySelectorAll(`#panel-${currentTab} .item__photo-btn[data-img]`)];
+  lbIndex = lbCards.indexOf(card);
+  fillLightbox(card);
+  updateLightboxNav();
   lbReturnFocus = (document.activeElement && document.activeElement !== document.body)
     ? document.activeElement
     : card;
@@ -571,15 +754,26 @@ function openLightbox(card) {
   lb.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   document.getElementById('lbClose').focus();
+  fitLightboxPhoto();
 }
 function closeLightbox() {
   const lb = document.getElementById('lb');
   if (!lb.classList.contains('is-open')) return;
-  const returnTo = lbReturnFocus;
+  let returnTo = lbReturnFocus;
   lbReturnFocus = null;
+  // Wide layout: after stepping to another dish, come back to THAT dish in
+  // the grid, so its name and Ingredients are right there.
+  const steppedTo = isWide() && lbCards[lbIndex] && lbCards[lbIndex] !== returnTo
+    ? lbCards[lbIndex] : null;
+  if (steppedTo) returnTo = steppedTo;
+  lbCards = [];
+  lbIndex = -1;
+  lbSharpLoader = null;
   lb.classList.remove('is-open');
   lb.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
+  fitLightboxPhoto();   // clears the wide sizing
+  if (steppedTo) steppedTo.closest('.item').scrollIntoView({ block: 'center' });
   if (returnTo && typeof returnTo.focus === 'function') {
     requestAnimationFrame(() => returnTo.focus({ preventScroll: true }));
   }
@@ -687,6 +881,68 @@ function initVisitorMode() {
   });
 }
 
+// ----- iPad home screen app: start fresh for the next table -----
+// Only when the menu was opened from its home screen icon AND is in the wide
+// layout: after 3 minutes without a touch, the lightbox and any open
+// Ingredients close and the menu returns to the top of Food, in English. The
+// Daytime / Dinner choice is re-read from the clock here as well: the app is
+// never reloaded, so the on-load choice alone would leave an iPad opened at
+// lunch on the Daytime menu all evening. Nobody is reading at this point, so
+// the rule "never flip the menu under a guest" still holds. Silent: no
+// tracking events (this is not a guest's choice). Phones and normal browser
+// tabs never get any of this.
+const IDLE_RESET_MS = 3 * 60 * 1000;
+let idleTimer = null;
+
+function isHomeScreenApp() {
+  return window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true;
+}
+
+function resetForNextTable() {
+  if (!isWide()) return;
+  closeLightbox();
+  closeSheet();
+  let menu = deepLink.menu || menuByClock();
+  if (!menuHasDishes(menu)) menu = currentMenu;
+  if (currentLang !== 'en' || menu !== currentMenu) {
+    currentLang = 'en';
+    currentMenu = menu;
+    syncDocumentLang();
+    renderLangButtons();
+    renderTabLabels();
+    renderMenuSwitch();
+    renderByoCard();
+    renderReviewCard();
+    applyReviewUrl();
+    renderKitchenNote();
+    renderPanel('food');
+    renderPanel('drinks');
+  } else {
+    document.querySelectorAll('.item__details[open]').forEach(d => { d.open = false; });
+  }
+  switchTab('food');   // Food chips, back to the top
+  document.querySelector('.head').scrollTop = 0;
+  placeAnchor = null;
+  placeHeldAtY = null;
+  setupScrollSpy();
+}
+
+function armIdleReset() {
+  clearTimeout(idleTimer);
+  // Re-armed after each reset too, so an iPad nobody touches still moves
+  // from Daytime to Dinner at the dinner start.
+  idleTimer = setTimeout(() => { resetForNextTable(); armIdleReset(); }, IDLE_RESET_MS);
+}
+
+function initIdleReset() {
+  if (!isHomeScreenApp()) return;
+  ['touchstart', 'pointerdown', 'keydown', 'wheel', 'scroll'].forEach(type =>
+    window.addEventListener(type, armIdleReset, { passive: true })
+  );
+  armIdleReset();
+}
+
 // ----- init -----
 function init() {
   initVisitorMode();
@@ -756,10 +1012,40 @@ function init() {
     if (e.key === 'Escape') closeLightbox();
   });
 
+  // Wide layout: arrows, keyboard arrows and a sideways swipe step through
+  // the dishes. In Arabic the direction mirrors, like the page. On the phone
+  // page stepLightbox() does nothing and the arrows are never drawn.
+  const lbEl = document.getElementById('lb');
+  const lbForward = () => (document.documentElement.dir === 'rtl' ? -1 : 1);
+  document.getElementById('lbPrev').addEventListener('click', () => stepLightbox(-1));
+  document.getElementById('lbNext').addEventListener('click', () => stepLightbox(1));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') stepLightbox(lbForward());
+    else if (e.key === 'ArrowLeft') stepLightbox(-lbForward());
+  });
+  let swipeStart = null;
+  lbEl.addEventListener('touchstart', (e) => {
+    swipeStart = e.touches.length === 1
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+      : null;
+  }, { passive: true });
+  lbEl.addEventListener('touchend', (e) => {
+    if (!swipeStart || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - swipeStart.x;
+    const dy = e.changedTouches[0].clientY - swipeStart.y;
+    swipeStart = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    stepLightbox(dx < 0 ? lbForward() : -lbForward());   // swipe towards the next dish
+  }, { passive: true });
+  document.getElementById('lbImg').addEventListener('load', fitLightboxPhoto);
+  window.addEventListener('resize', fitLightboxPhoto);
+
   setupScrollSpy();
 
   // Last: panels are rendered, tabs are wired, the observer is live.
   applyDeepLinkSection();
+
+  initIdleReset();
 }
 
 if (document.readyState === 'loading') {
