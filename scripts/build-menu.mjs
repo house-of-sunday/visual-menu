@@ -68,11 +68,15 @@ const MENU_QUERY = `*[_type == "structuredMenu" && menuType == $menu][0]{
 
 const LABELS_QUERY = `*[_id == "tableMenuLabels"][0]{foodTab, drinksTab, daytimeMenu, dinnerMenu, ingredients, itemsCount, byoTitle, byoSupport, byoCta, byoUrl, reviewTitle, reviewSupport, reviewCta, reviewUrl, followTitle, followSupport, followCta, followScan, porkTag, porkOnRequestNote, halalBeefTag, halalChickenTag, kitchenNote}`
 
-const SETTINGS_QUERY = `*[_id == "settings"][0]{dinnerService, "instagram": contactDetails.instagram}`
+const SETTINGS_QUERY = `*[_id == "settings"][0]{dinnerService, "instagram": contactDetails.instagram, "rednote": contactDetails.rednoteUrl}`
 
 // Instagram card fallback, used only while Site settings' Instagram link is
 // empty or not a link.
 const INSTAGRAM_FALLBACK = 'https://www.instagram.com/house.of.sunday'
+// Chinese guests cannot use Instagram: in Chinese the card and the QR code
+// lead to our RedNote (Xiaohongshu) profile instead, Site settings' RedNote
+// link first (the owner's share link, which opens the app).
+const REDNOTE_FALLBACK = 'https://xhslink.com/m/5tNYZiQatp'
 
 // Adding a language = add its code here (and to the schema + front-end LOCALES).
 const LOCALES = ['en', 'zh', 'ru', 'id', 'ja', 'ko', 'ar']
@@ -121,7 +125,10 @@ const DEFAULT_LABELS = {
   // Instagram's own auto reply sends on a guest's first message.
   followTitle: {
     en: 'Follow us and say hi,\na gift is waiting',
-    zh: '关注我们并打个招呼，\n有份礼物在等你',
+    // Chinese: RedNote, and no gift yet: RedNote has no automatic welcome
+    // message set up. Once it has, write the gift into Studio's Chinese
+    // fields (no code change needed).
+    zh: '在小红书关注我们',
     ru: 'Подпишитесь и напишите,\nвас ждёт подарок',
     id: 'Follow kami dan sapa kami,\nada hadiah menunggu',
     ja: 'フォローしてメッセージを、\nプレゼントをご用意しています',
@@ -130,7 +137,7 @@ const DEFAULT_LABELS = {
   },
   followSupport: {
     en: "Send us a message on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay.",
-    zh: '在 Instagram 给我们发条消息，我们会回复您账单九折优惠和一杯免费解渴饮。结账时出示消息即可。',
+    zh: '新菜、特色菜和巴厘岛的日常，都会先在小红书上分享。',
     ru: 'Напишите нам в Instagram, и в ответ мы пришлём скидку 10% на счёт и освежающий напиток в подарок. Покажите сообщение нашей команде при оплате.',
     id: 'Kirim pesan ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga gratis. Tunjukkan pesannya ke tim kami saat membayar.',
     ja: 'Instagramでメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯無料をお返事でお届けします。お会計の際にメッセージをお見せください。',
@@ -139,7 +146,7 @@ const DEFAULT_LABELS = {
   },
   followCta: {
     en: 'Open Instagram',
-    zh: '打开 Instagram',
+    zh: '打开小红书',
     ru: 'Открыть Instagram',
     id: 'Buka Instagram',
     ja: 'Instagramを開く',
@@ -326,10 +333,14 @@ async function main() {
     ? settings.instagram
     : INSTAGRAM_FALLBACK
   urls.instagram = instagram
-  const followQr = await QRCode.toString(instagram, {
+  const rednote = /^https:\/\/[^\s]+$/.test(settings?.rednote || '') ? settings.rednote : REDNOTE_FALLBACK
+  urls.rednote = rednote
+  const qr = (url) => QRCode.toString(url, {
     type: 'svg', margin: 0, errorCorrectionLevel: 'M',
     color: { dark: '#121212', light: '#efe9e3' },
   })
+  // One QR per platform: followQr.instagram for every language, .rednote for zh.
+  const followQr = { instagram: await qr(instagram), rednote: await qr(rednote) }
 
   const dinnerStart = dinnerStartFrom(settings)
 

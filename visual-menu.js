@@ -412,10 +412,23 @@ function renderFollowCard() {
     .setAttribute('aria-label', pick(LABELS.followCta));
 }
 
-function renderFollowQr() {
-  const box = document.getElementById('railFollowQr');
-  if (MENU.followQr) box.innerHTML = MENU.followQr;
-  else document.getElementById('railFollow').hidden = true;
+// Chinese guests cannot use Instagram: in Chinese the card's link and the
+// rail's QR code lead to our RedNote profile (Site settings' RedNote link).
+const FOLLOW_PLATFORM_BY_LANG = { zh: 'rednote' };
+const followPlatform = () => FOLLOW_PLATFORM_BY_LANG[currentLang] || 'instagram';
+const FOLLOW_FALLBACK = {
+  instagram: 'https://www.instagram.com/house.of.sunday',
+  rednote: 'https://xhslink.com/m/5tNYZiQatp',
+};
+
+// Link and QR code for the current language; switchLang() re-applies it.
+function applyFollow() {
+  const platform = followPlatform();
+  const urls = MENU.urls || {};
+  document.getElementById('followCard').href = urls[platform] || FOLLOW_FALLBACK[platform];
+  const qr = MENU.followQr && MENU.followQr[platform];
+  document.getElementById('railFollowQr').innerHTML = qr || '';
+  document.getElementById('railFollow').hidden = !qr;
 }
 
 // Card destinations are Sanity-managed (settings live on the same
@@ -428,7 +441,6 @@ function renderFollowQr() {
 function applyCardUrls() {
   const urls = MENU.urls || {};
   if (urls.byo) document.getElementById('byoCard').href = urls.byo;
-  if (urls.instagram) document.getElementById('followCard').href = urls.instagram;
   applyReviewUrl();
 }
 
@@ -491,6 +503,7 @@ function switchLang(lang) {
   renderByoCard();
   renderReviewCard();
   renderFollowCard();
+  applyFollow();
   applyReviewUrl();
   renderKitchenNote();
   renderPanel('food');
@@ -940,6 +953,7 @@ function resetForNextTable() {
     renderByoCard();
     renderReviewCard();
     renderFollowCard();
+    applyFollow();
     applyReviewUrl();
     renderKitchenNote();
     renderPanel('food');
@@ -980,7 +994,7 @@ function init() {
   renderFollowCard();
   renderKitchenNote();
   applyCardUrls();
-  renderFollowQr();
+  applyFollow();
   renderPanel('food');
   renderPanel('drinks');
   renderChips('food');
@@ -1027,8 +1041,9 @@ function init() {
   document.getElementById('followCard').addEventListener('click', () => {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
-      event: 'instagram_click',
+      event: followPlatform() === 'rednote' ? 'link_click' : 'instagram_click',
       cta_place: 'photo-menu',
+      link_label: followPlatform(),
       menu_language: currentLang
     });
   });
