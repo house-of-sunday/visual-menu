@@ -125,9 +125,9 @@ const DEFAULT_LABELS = {
   // Instagram's own auto reply sends on a guest's first message.
   followTitle: {
     en: 'Follow us and say hi,\na gift is waiting',
-    // Chinese: RedNote, and no gift yet: RedNote has no automatic welcome
-    // message set up. Once it has, write the gift into Studio's Chinese
-    // fields (no code change needed).
+    // Chinese: RedNote, and no gift: RedNote has no automatic welcome
+    // message (the owner chose to keep it that way, 11 Dec 2026), so the
+    // Chinese card only invites guests to follow for our posts.
     zh: '在小红书关注我们',
     ru: 'Подпишитесь и напишите,\nвас ждёт подарок',
     id: 'Follow kami dan sapa kami,\nada hadiah menunggu',
