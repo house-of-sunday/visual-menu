@@ -21,6 +21,7 @@
  */
 import { createClient } from '@sanity/client'
 import imageUrlBuilder from '@sanity/image-url'
+import QRCode from 'qrcode'
 import { writeFileSync } from 'node:fs'
 
 const PROJECT_ID = '12plpqm0'
@@ -65,9 +66,13 @@ const MENU_QUERY = `*[_type == "structuredMenu" && menuType == $menu][0]{
   }
 }`
 
-const LABELS_QUERY = `*[_id == "tableMenuLabels"][0]{foodTab, drinksTab, daytimeMenu, dinnerMenu, ingredients, itemsCount, byoTitle, byoSupport, byoCta, byoUrl, reviewTitle, reviewSupport, reviewCta, reviewUrl, porkTag, porkOnRequestNote, halalBeefTag, halalChickenTag, kitchenNote}`
+const LABELS_QUERY = `*[_id == "tableMenuLabels"][0]{foodTab, drinksTab, daytimeMenu, dinnerMenu, ingredients, itemsCount, byoTitle, byoSupport, byoCta, byoUrl, reviewTitle, reviewSupport, reviewCta, reviewUrl, followTitle, followSupport, followCta, followScan, porkTag, porkOnRequestNote, halalBeefTag, halalChickenTag, kitchenNote}`
 
-const SETTINGS_QUERY = `*[_id == "settings"][0]{dinnerService}`
+const SETTINGS_QUERY = `*[_id == "settings"][0]{dinnerService, "instagram": contactDetails.instagram}`
+
+// Instagram card fallback, used only while Site settings' Instagram link is
+// empty or not a link.
+const INSTAGRAM_FALLBACK = 'https://www.instagram.com/house.of.sunday'
 
 // Adding a language = add its code here (and to the schema + front-end LOCALES).
 const LOCALES = ['en', 'zh', 'ru', 'id', 'ja', 'ko', 'ar']
@@ -108,6 +113,48 @@ const DEFAULT_LABELS = {
       "for visiting us.",
   },
   reviewCta: { en: 'LEAVE A REVIEW' },
+  // Instagram card (end of the menu on phones; a QR code in the side rail on
+  // the sideways iPad). Built-in words in ALL seven languages, so the card is
+  // complete while the Studio fields are empty. The same words are typed in
+  // sunday-studio (tableMenuLabels.js, FOLLOW_TODAY) as grey placeholders:
+  // change one, change the other. The offer is the HELLO10 welcome gift that
+  // Instagram's own auto reply sends on a guest's first message.
+  followTitle: {
+    en: 'Follow us and say hi,\na gift is waiting',
+    zh: '关注我们并打个招呼，\n有份礼物在等你',
+    ru: 'Подпишитесь и напишите,\nвас ждёт подарок',
+    id: 'Follow kami dan sapa kami,\nada hadiah menunggu',
+    ja: 'フォローしてメッセージを、\nプレゼントをご用意しています',
+    ko: '팔로우하고 인사해 주세요,\n선물이 기다리고 있어요',
+    ar: 'تابعنا وقل مرحبًا،\nهدية بانتظارك',
+  },
+  followSupport: {
+    en: "Send us a message on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay.",
+    zh: '在 Instagram 给我们发条消息，我们会回复您账单九折优惠和一杯免费解渴饮。结账时出示消息即可。',
+    ru: 'Напишите нам в Instagram, и в ответ мы пришлём скидку 10% на счёт и освежающий напиток в подарок. Покажите сообщение нашей команде при оплате.',
+    id: 'Kirim pesan ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga gratis. Tunjukkan pesannya ke tim kami saat membayar.',
+    ja: 'Instagramでメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯無料をお返事でお届けします。お会計の際にメッセージをお見せください。',
+    ko: 'Instagram으로 메시지를 보내주시면 계산 금액 10% 할인과 갈증 해소 음료 1잔 무료 혜택을 답장으로 보내드려요. 계산하실 때 메시지를 보여주세요.',
+    ar: 'أرسل لنا رسالة على إنستغرام وسنرد عليك بخصم 10% على فاتورتك ومشروب ترطيب مجاني. أظهر الرسالة لفريقنا عند الدفع.',
+  },
+  followCta: {
+    en: 'Open Instagram',
+    zh: '打开 Instagram',
+    ru: 'Открыть Instagram',
+    id: 'Buka Instagram',
+    ja: 'Instagramを開く',
+    ko: 'Instagram 열기',
+    ar: 'افتح إنستغرام',
+  },
+  followScan: {
+    en: 'Scan with your phone camera',
+    zh: '用手机相机扫一扫',
+    ru: 'Наведите камеру телефона',
+    id: 'Pindai dengan kamera ponsel',
+    ja: 'スマホのカメラで読み取ってください',
+    ko: '휴대폰 카메라로 스캔하세요',
+    ar: 'امسح الرمز بكاميرا هاتفك',
+  },
   // Dietary / preparation notes. Deliberately NO English default: these
   // switch on language by language, so a language shows the note only once
   // its text is filled in Studio.
@@ -118,13 +165,14 @@ const DEFAULT_LABELS = {
   kitchenNote: {},
 }
 
-// {en: ..., zh: ..., ru: ...} with null for missing locales; en falls back
-// to the hardcoded default so the site never renders blank.
+// {en: ..., zh: ..., ru: ...} with null for missing locales; each language
+// falls back to its hardcoded default where there is one (en always has one,
+// so the site never renders blank).
 const shapeLocale = (field, fallback = {}) =>
   Object.fromEntries(
     LOCALES.map((loc) => [
       loc,
-      field?.[loc] || (loc === 'en' ? fallback.en || '' : null),
+      field?.[loc] || fallback[loc] || (loc === 'en' ? '' : null),
     ])
   )
 
@@ -271,6 +319,18 @@ async function main() {
     review: labelsDoc?.reviewUrl || null,
   }
 
+  // Instagram card: the profile link is Site settings' (Contact and links),
+  // one place for every site. The QR code for the sideways iPad is drawn here,
+  // once, as a small SVG (Ink on Salt), so the page needs no QR library.
+  const instagram = /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/.test(settings?.instagram || '')
+    ? settings.instagram
+    : INSTAGRAM_FALLBACK
+  urls.instagram = instagram
+  const followQr = await QRCode.toString(instagram, {
+    type: 'svg', margin: 0, errorCorrectionLevel: 'M',
+    color: { dark: '#121212', light: '#efe9e3' },
+  })
+
   const dinnerStart = dinnerStartFrom(settings)
 
   for (const m of MENU_TYPES) {
@@ -282,7 +342,7 @@ async function main() {
     `Fetched ${Object.keys(dishes).length} dish(es) from dataset "${DATASET}". Dinner from ${dinnerStart}.`
   )
 
-  const data = { menus, dishes, labels, urls, dinnerStart, sectionAliases: SECTION_ALIASES }
+  const data = { menus, dishes, labels, urls, followQr, dinnerStart, sectionAliases: SECTION_ALIASES }
   const out = `// AUTO-GENERATED by scripts/build-menu.mjs (dataset "${DATASET}"). Do not edit by hand.\n` +
     `window.MENU_DATA = ${JSON.stringify(data, null, 2)};\n`
   writeFileSync(new URL('../menu-data.generated.js', import.meta.url), out)

@@ -597,6 +597,19 @@
     outline: 2px solid var(--hos-sun);
     outline-offset: 2px;
   }
+  /* Instagram card button: the plain (outlined) tab, as a block. */
+  .tab--card-outline {
+    display: block; width: 100%;
+    text-align: center; text-decoration: none;
+  }
+  .byo-card:hover .tab--card-outline { background: var(--hos-ink); color: var(--hos-salt); }
+  /* Visitor mode hides the review card: the Instagram card is then the last
+     one and carries the gap to the footer. */
+  body.is-visitor #followCard { margin-bottom: 60px; }
+
+  /* The rail's QR invitation exists only in the wide layout. */
+  .rail-follow { display: none; }
+
   /* Florencesans SC has no U+2197 glyph; render the arrow in Satoshi. */
   .byo-card__arrow {
     font-family: var(--font-sans); font-size: 13px;
@@ -847,6 +860,38 @@
       padding: 10px 14px;
     }
 
+    /* Instagram invitation at the foot of the rail: the QR code, with the
+       title and the scan line beside it (compact, so the rail still fits a
+       1024 x 768 iPad). Below the chips, so it never pushes them; on a short
+       screen the rail scrolls, as it already does. */
+    .rail-follow {
+      display: flex; align-items: center; gap: 14px;
+      margin-top: 24px; padding-top: 20px;
+      border-top: 1px solid var(--hos-line);
+    }
+    .rail-follow__qr {
+      flex: 0 0 auto;
+      width: 92px; height: 92px;
+      padding: 6px;
+      background: var(--hos-salt);
+      border-radius: 2px;
+    }
+    .rail-follow__qr svg { display: block; width: 100%; height: 100%; }
+    .rail-follow__text { min-width: 0; }
+    .rail-follow__title {
+      font-family: var(--font-serif); font-size: 17px; line-height: 1.15;
+      letter-spacing: -0.015em;
+      margin: 0 0 8px;
+    }
+    .rail-follow__scan {
+      font-family: var(--font-mono); font-size: 10px; line-height: 1.45;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      margin: 0;
+    }
+    :lang(ar) .rail-follow__title { line-height: 1.45; }
+    :lang(ar) .rail-follow__scan { font-size: 12px; text-transform: none; }
+    :is(:lang(zh), :lang(ja), :lang(ko)) .rail-follow__scan { font-size: 11.5px; font-weight: 600; }
+
     /* ----- dishes ----- */
     main { grid-column: 2 / 4; grid-row: 1; min-width: 0; }
     .panel { padding: calc(36px + env(safe-area-inset-top)) 40px 72px; }
@@ -885,6 +930,7 @@
     }
     .byo-card--last { margin-bottom: 56px; }
     #byoCard { grid-column: 2; grid-row: 2; margin-inline: 40px 14px; }
+    #followCard { display: none; }         /* the rail's QR code instead */
     #reviewCard { grid-column: 3; grid-row: 2; margin-inline: 14px 40px; }
     /* Visitor mode has no review card: the one card sits centred. */
     body.is-visitor #byoCard {
@@ -1000,6 +1046,17 @@
 
     <!-- Section chips -->
     <nav class="chips" id="chips" aria-label="Sections"></nav>
+
+    <!-- Instagram invitation for the wide layout (iPad held sideways): a QR
+         code guests scan with their own phone. Never drawn on phones (the
+         phone page has #followCard at the end of the menu instead). -->
+    <div class="rail-follow" id="railFollow">
+      <div class="rail-follow__qr" id="railFollowQr" role="img"></div>
+      <div class="rail-follow__text">
+        <p class="rail-follow__title" id="railFollowTitle"></p>
+        <p class="rail-follow__scan" id="railFollowScan"></p>
+      </div>
+    </div>
   </header>
 
   <!-- ============= PANELS ============= -->
@@ -1021,6 +1078,21 @@
     <h2 class="byo-card__title" id="byoCardTitle"></h2>
     <p class="byo-card__support" id="byoCardSupport"></p>
     <span class="tab tab--card-cta"><span id="byoCardCta"></span><span class="byo-card__arrow" aria-hidden="true">&#8599;</span></span>
+  </a>
+
+  <!-- Instagram card: follow us and say hi, the HELLO10 welcome gift. Same
+       card as BYO and review, with an outlined button so the three red
+       buttons do not stack up. Words: renderFollowCard() from the follow*
+       labels; link: Site settings' Instagram link (applyCardUrls()), the href
+       below is the fallback. Phones and the portrait iPad only: in the wide
+       layout the same invitation sits at the foot of the rail as a QR code
+       (#railFollow), since nobody follows us from the restaurant's iPad. -->
+  <a class="byo-card" id="followCard"
+     href="https://www.instagram.com/house.of.sunday"
+     target="_blank" rel="noopener">
+    <h2 class="byo-card__title" id="followCardTitle"></h2>
+    <p class="byo-card__support" id="followCardSupport"></p>
+    <span class="tab tab--card-outline"><span id="followCardCta"></span><span class="byo-card__arrow" aria-hidden="true">&#8599;</span></span>
   </a>
 
   <!-- Review-invitation card, same mechanism as the BYO card above. Text is

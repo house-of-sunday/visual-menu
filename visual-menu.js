@@ -35,6 +35,10 @@ const DEFAULT_LABELS = {
   reviewTitle: { en: 'Help us with a Review' },
   reviewSupport: { en: "We know it can feel a bit awkward to ask, but your words make a huge difference for a small business like ours. We appreciate you, thank you for visiting us." },
   reviewCta: { en: 'LEAVE A REVIEW' },
+  followTitle: { en: 'Follow us and say hi,\na gift is waiting' },
+  followSupport: { en: "Send us a message on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay." },
+  followCta: { en: 'Open Instagram' },
+  followScan: { en: 'Scan with your phone camera' },
 };
 const LABELS = { ...DEFAULT_LABELS, ...(MENU.labels || {}) };
 
@@ -395,6 +399,25 @@ function renderReviewCard() {
   document.getElementById('reviewCardCta').textContent = pick(LABELS.reviewCta);
 }
 
+// Instagram card (phones) and the rail's QR invitation (wide layout): same
+// words, re-rendered on every language switch. The QR code itself is drawn
+// at build time (MENU.followQr) and never changes with the language.
+function renderFollowCard() {
+  document.getElementById('followCardTitle').textContent = pick(LABELS.followTitle);
+  document.getElementById('followCardSupport').textContent = pick(LABELS.followSupport);
+  document.getElementById('followCardCta').textContent = pick(LABELS.followCta);
+  document.getElementById('railFollowTitle').textContent = pick(LABELS.followTitle);
+  document.getElementById('railFollowScan').textContent = pick(LABELS.followScan);
+  document.getElementById('railFollowQr')
+    .setAttribute('aria-label', pick(LABELS.followCta));
+}
+
+function renderFollowQr() {
+  const box = document.getElementById('railFollowQr');
+  if (MENU.followQr) box.innerHTML = MENU.followQr;
+  else document.getElementById('railFollow').hidden = true;
+}
+
 // Card destinations are Sanity-managed (settings live on the same
 // visualMenuUiLabels singleton; language-independent, so not locale fields).
 // The hrefs already present in index.html's markup are deliberate FALLBACKS,
@@ -405,6 +428,7 @@ function renderReviewCard() {
 function applyCardUrls() {
   const urls = MENU.urls || {};
   if (urls.byo) document.getElementById('byoCard').href = urls.byo;
+  if (urls.instagram) document.getElementById('followCard').href = urls.instagram;
   applyReviewUrl();
 }
 
@@ -466,6 +490,7 @@ function switchLang(lang) {
   renderMenuSwitch();
   renderByoCard();
   renderReviewCard();
+  renderFollowCard();
   applyReviewUrl();
   renderKitchenNote();
   renderPanel('food');
@@ -914,6 +939,7 @@ function resetForNextTable() {
     renderMenuSwitch();
     renderByoCard();
     renderReviewCard();
+    renderFollowCard();
     applyReviewUrl();
     renderKitchenNote();
     renderPanel('food');
@@ -951,8 +977,10 @@ function init() {
   renderMenuSwitch();
   renderByoCard();
   renderReviewCard();
+  renderFollowCard();
   renderKitchenNote();
   applyCardUrls();
+  renderFollowQr();
   renderPanel('food');
   renderPanel('drinks');
   renderChips('food');
@@ -991,6 +1019,16 @@ function init() {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({
       event: 'byo_link_click',
+      menu_language: currentLang
+    });
+  });
+  // Instagram card tap: the site-wide instagram_click event (already in the
+  // GTM container), with cta_place "photo-menu".
+  document.getElementById('followCard').addEventListener('click', () => {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({
+      event: 'instagram_click',
+      cta_place: 'photo-menu',
       menu_language: currentLang
     });
   });
