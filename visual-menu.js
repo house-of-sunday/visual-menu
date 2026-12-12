@@ -36,9 +36,9 @@ const DEFAULT_LABELS = {
   reviewSupport: { en: "We know it can feel a bit awkward to ask, but your words make a huge difference for a small business like ours. We appreciate you, thank you for visiting us." },
   reviewCta: { en: 'LEAVE A REVIEW' },
   followTitle: { en: 'Follow us & DM\nthe word "SUNDAY" for a gift' },
-  followSupport: { en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay." },
+  followSupport: { en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a Hydrate on us. Show it to our team when you pay." },
   followCta: { en: 'Open Instagram' },
-  followScan: { en: '10% off and a free Hydrate\nScan with your phone camera' },
+  followScan: { en: '10% off and a Hydrate on us\nScan with your camera and show the message to our team' },
 };
 const LABELS = { ...DEFAULT_LABELS, ...(MENU.labels || {}) };
 
@@ -407,7 +407,18 @@ function renderFollowCard() {
   document.getElementById('followCardSupport').textContent = pick(LABELS.followSupport);
   document.getElementById('followCardCta').textContent = pick(LABELS.followCta);
   document.getElementById('railFollowTitle').textContent = pick(LABELS.followTitle);
-  document.getElementById('railFollowScan').textContent = pick(LABELS.followScan);
+  // The scan field's first line is the gift, set apart; the rest is how to scan.
+  const [gift, ...how] = String(pick(LABELS.followScan) || '').split('\n');
+  const scan = document.getElementById('railFollowScan');
+  scan.textContent = '';
+  if (how.length) {
+    const g = document.createElement('span');
+    g.className = 'rail-follow__gift';
+    g.textContent = gift;
+    scan.append(g, how.join('\n'));
+  } else {
+    scan.textContent = gift;
+  }
   document.getElementById('railFollowQr')
     .setAttribute('aria-label', pick(LABELS.followCta));
 }

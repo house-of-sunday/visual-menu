@@ -862,7 +862,7 @@
        screen the rail scrolls, as it already does. */
     .rail-follow {
       display: block;
-      margin-top: 24px; padding-top: 20px;
+      margin-top: 18px; padding-top: 16px;
       border-top: 1px solid var(--hos-line);
     }
     /* The title on its own lines across the rail (its typed line break
@@ -876,10 +876,15 @@
     .rail-follow__title {
       font-family: var(--font-serif); font-size: 17px; line-height: 1.15;
       letter-spacing: -0.015em;
-      margin: 0 0 12px;
+      margin: 0 0 10px;
       white-space: pre-line;
     }
     .rail-follow__scan { min-width: 0; }
+    .rail-follow__gift {
+      display: block; margin-bottom: 8px;
+      font-family: var(--font-serif); font-size: 15px; line-height: 1.2;
+      letter-spacing: -0.01em; text-transform: none; font-weight: 400;
+    }
     .rail-follow__scan {
       font-family: var(--font-mono); font-size: 10px; line-height: 1.45;
       letter-spacing: 0.04em; text-transform: uppercase;

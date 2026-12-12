@@ -136,13 +136,13 @@ const DEFAULT_LABELS = {
     ar: 'تابعنا وأرسل كلمة "SUNDAY"،\nهدية بانتظارك',
   },
   followSupport: {
-    en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay.",
+    en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a Hydrate on us. Show it to our team when you pay.",
     zh: '新菜、特色菜和巴厘岛的日常，都会先在小红书上分享。',
     ru: 'Отправьте нам слово SUNDAY в Instagram, и в ответ мы пришлём скидку 10% на счёт и освежающий напиток в подарок. Покажите сообщение нашей команде при оплате.',
-    id: 'Kirim kata SUNDAY ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga gratis. Tunjukkan pesannya ke tim kami saat membayar.',
-    ja: 'Instagramで「SUNDAY」とメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯無料をお返事でお届けします。お会計の際にメッセージをお見せください。',
-    ko: 'Instagram으로 "SUNDAY"라고 메시지를 보내주시면 계산 금액 10% 할인과 갈증 해소 음료 1잔 무료 혜택을 답장으로 보내드려요. 계산하실 때 메시지를 보여주세요.',
-    ar: 'أرسل لنا كلمة SUNDAY على إنستغرام وسنرد عليك بخصم 10% على فاتورتك ومشروب ترطيب مجاني. أظهر الرسالة لفريقنا عند الدفع.',
+    id: 'Kirim kata SUNDAY ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga dari kami. Tunjukkan pesannya ke tim kami saat membayar.',
+    ja: 'Instagramで「SUNDAY」とメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯のプレゼントをお返事でお届けします。お会計の際にメッセージをお見せください。',
+    ko: 'Instagram으로 "SUNDAY"라고 메시지를 보내주시면 계산 금액 10% 할인과 갈증 해소 음료 1잔 선물을 답장으로 보내드려요. 계산하실 때 메시지를 보여주세요.',
+    ar: 'أرسل لنا كلمة SUNDAY على إنستغرام وسنرد عليك بخصم 10% على فاتورتك ومشروب ترطيب هدية منا. أظهر الرسالة لفريقنا عند الدفع.',
   },
   followCta: {
     en: 'Open Instagram',
@@ -154,13 +154,13 @@ const DEFAULT_LABELS = {
     ar: 'افتح إنستغرام',
   },
   followScan: {
-    en: '10% off and a free Hydrate\nScan with your phone camera',
+    en: '10% off and a Hydrate on us\nScan with your camera and show the message to our team',
     zh: '用手机相机扫一扫',
-    ru: 'Скидка 10% и напиток в подарок\nНаведите камеру телефона',
-    id: 'Diskon 10% dan minuman gratis\nPindai dengan kamera ponsel',
-    ja: 'お会計10%オフとドリンク1杯無料\nスマホのカメラで読み取ってください',
-    ko: '10% 할인과 음료 1잔 무료\n휴대폰 카메라로 스캔하세요',
-    ar: 'خصم 10% ومشروب مجاني\nامسح الرمز بكاميرا هاتفك',
+    ru: 'Скидка 10% и напиток в подарок\nНаведите камеру и покажите сообщение нашей команде',
+    id: 'Diskon 10% dan minuman dari kami\nPindai dengan kamera, tunjukkan pesannya ke tim kami',
+    ja: 'お会計10%オフとドリンク1杯プレゼント\nカメラで読み取り、メッセージを私たちのチームにお見せください',
+    ko: '10% 할인과 음료 1잔 선물\n카메라로 스캔하고 메시지를 저희 팀에 보여주세요',
+    ar: 'خصم 10% ومشروب هدية منا\nامسح الرمز بكاميرتك وأظهر الرسالة لفريقنا',
   },
   // Dietary / preparation notes. Deliberately NO English default: these
   // switch on language by language, so a language shows the note only once
