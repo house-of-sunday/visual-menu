@@ -35,10 +35,10 @@ const DEFAULT_LABELS = {
   reviewTitle: { en: 'Help us with a Review' },
   reviewSupport: { en: "We know it can feel a bit awkward to ask, but your words make a huge difference for a small business like ours. We appreciate you, thank you for visiting us." },
   reviewCta: { en: 'LEAVE A REVIEW' },
-  followTitle: { en: 'Follow us and say hi,\na gift is waiting' },
-  followSupport: { en: "Send us a message on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay." },
+  followTitle: { en: 'Follow us & DM\nthe word "SUNDAY" for a gift' },
+  followSupport: { en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay." },
   followCta: { en: 'Open Instagram' },
-  followScan: { en: 'Scan with your phone camera' },
+  followScan: { en: '10% off and a free Hydrate\nScan with your phone camera' },
 };
 const LABELS = { ...DEFAULT_LABELS, ...(MENU.labels || {}) };
 

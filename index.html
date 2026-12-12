@@ -598,12 +598,6 @@
     outline: 2px solid var(--hos-sun);
     outline-offset: 2px;
   }
-  /* Instagram card button: the plain (outlined) tab, as a block. */
-  .tab--card-outline {
-    display: block; width: 100%;
-    text-align: center; text-decoration: none;
-  }
-  .byo-card:hover .tab--card-outline { background: var(--hos-ink); color: var(--hos-salt); }
   /* Visitor mode hides the review card: the Instagram card is then the last
      one and carries the gap to the footer. */
   body.is-visitor #followCard { margin-bottom: 60px; }
@@ -867,28 +861,30 @@
        1024 x 768 iPad). Below the chips, so it never pushes them; on a short
        screen the rail scrolls, as it already does. */
     .rail-follow {
-      display: flex; align-items: center; gap: 14px;
+      display: block;
       margin-top: 24px; padding-top: 20px;
       border-top: 1px solid var(--hos-line);
     }
+    /* The title on its own lines across the rail (its typed line break
+       kept), then the QR code with the gift and the scan line beside it. */
+    .rail-follow__row { display: flex; align-items: center; gap: 14px; }
     .rail-follow__qr {
       flex: 0 0 auto;
       width: 92px; height: 92px;
-      padding: 6px;
-      background: var(--hos-salt);
-      border-radius: 2px;
     }
     .rail-follow__qr svg { display: block; width: 100%; height: 100%; }
-    .rail-follow__text { min-width: 0; }
     .rail-follow__title {
       font-family: var(--font-serif); font-size: 17px; line-height: 1.15;
       letter-spacing: -0.015em;
-      margin: 0 0 8px;
+      margin: 0 0 12px;
+      white-space: pre-line;
     }
+    .rail-follow__scan { min-width: 0; }
     .rail-follow__scan {
       font-family: var(--font-mono); font-size: 10px; line-height: 1.45;
       letter-spacing: 0.04em; text-transform: uppercase;
       margin: 0;
+      white-space: pre-line;
     }
     :lang(ar) .rail-follow__title { line-height: 1.45; }
     :lang(ar) .rail-follow__scan { font-size: 12px; text-transform: none; }
@@ -1053,9 +1049,9 @@
          code guests scan with their own phone. Never drawn on phones (the
          phone page has #followCard at the end of the menu instead). -->
     <div class="rail-follow" id="railFollow">
-      <div class="rail-follow__qr" id="railFollowQr" role="img"></div>
-      <div class="rail-follow__text">
-        <p class="rail-follow__title" id="railFollowTitle"></p>
+      <p class="rail-follow__title" id="railFollowTitle"></p>
+      <div class="rail-follow__row">
+        <div class="rail-follow__qr" id="railFollowQr" role="img"></div>
         <p class="rail-follow__scan" id="railFollowScan"></p>
       </div>
     </div>
@@ -1082,9 +1078,9 @@
     <span class="tab tab--card-cta"><span id="byoCardCta"></span><span class="byo-card__arrow" aria-hidden="true">&#8599;</span></span>
   </a>
 
-  <!-- Instagram card: follow us and say hi, the HELLO10 welcome gift. Same
-       card as BYO and review, with an outlined button so the three red
-       buttons do not stack up. Words: renderFollowCard() from the follow*
+  <!-- Instagram card: follow us and DM the word SUNDAY, the HELLO10 welcome gift. Same
+       card as BYO and review, with the same red button (the owner, 12 Dec
+       2026). Words: renderFollowCard() from the follow*
        labels; link: Site settings' Instagram link (applyCardUrls()), the href
        below is the fallback. Phones and the portrait iPad only: in the wide
        layout the same invitation sits at the foot of the rail as a QR code
@@ -1094,7 +1090,7 @@
      target="_blank" rel="noopener">
     <h2 class="byo-card__title" id="followCardTitle"></h2>
     <p class="byo-card__support" id="followCardSupport"></p>
-    <span class="tab tab--card-outline"><span id="followCardCta"></span><span class="byo-card__arrow" aria-hidden="true">&#8599;</span></span>
+    <span class="tab tab--card-cta"><span id="followCardCta"></span><span class="byo-card__arrow" aria-hidden="true">&#8599;</span></span>
   </a>
 
   <!-- Review-invitation card, same mechanism as the BYO card above. Text is

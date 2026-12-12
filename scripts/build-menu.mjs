@@ -124,25 +124,25 @@ const DEFAULT_LABELS = {
   // change one, change the other. The offer is the HELLO10 welcome gift that
   // Instagram's own auto reply sends on a guest's first message.
   followTitle: {
-    en: 'Follow us and say hi,\na gift is waiting',
+    en: 'Follow us & DM\nthe word "SUNDAY" for a gift',
     // Chinese: RedNote, and no gift: RedNote has no automatic welcome
     // message (the owner chose to keep it that way, 11 Dec 2026), so the
     // Chinese card only invites guests to follow for our posts.
     zh: '在小红书关注我们',
-    ru: 'Подпишитесь и напишите,\nвас ждёт подарок',
-    id: 'Follow kami dan sapa kami,\nada hadiah menunggu',
-    ja: 'フォローしてメッセージを、\nプレゼントをご用意しています',
-    ko: '팔로우하고 인사해 주세요,\n선물이 기다리고 있어요',
-    ar: 'تابعنا وقل مرحبًا،\nهدية بانتظارك',
+    ru: 'Подпишитесь и напишите\n«SUNDAY», вас ждёт подарок',
+    id: 'Follow kami & DM\nkata "SUNDAY" untuk hadiah',
+    ja: 'フォロー＆「SUNDAY」と\nDMでプレゼント',
+    ko: '팔로우하고 DM으로\n"SUNDAY", 선물이 있어요',
+    ar: 'تابعنا وأرسل كلمة "SUNDAY"،\nهدية بانتظارك',
   },
   followSupport: {
-    en: "Send us a message on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay.",
+    en: "Send us the word SUNDAY on Instagram and we'll reply with 10% off your bill and a free Hydrate. Show it to our team when you pay.",
     zh: '新菜、特色菜和巴厘岛的日常，都会先在小红书上分享。',
-    ru: 'Напишите нам в Instagram, и в ответ мы пришлём скидку 10% на счёт и освежающий напиток в подарок. Покажите сообщение нашей команде при оплате.',
-    id: 'Kirim pesan ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga gratis. Tunjukkan pesannya ke tim kami saat membayar.',
-    ja: 'Instagramでメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯無料をお返事でお届けします。お会計の際にメッセージをお見せください。',
-    ko: 'Instagram으로 메시지를 보내주시면 계산 금액 10% 할인과 갈증 해소 음료 1잔 무료 혜택을 답장으로 보내드려요. 계산하실 때 메시지를 보여주세요.',
-    ar: 'أرسل لنا رسالة على إنستغرام وسنرد عليك بخصم 10% على فاتورتك ومشروب ترطيب مجاني. أظهر الرسالة لفريقنا عند الدفع.',
+    ru: 'Отправьте нам слово SUNDAY в Instagram, и в ответ мы пришлём скидку 10% на счёт и освежающий напиток в подарок. Покажите сообщение нашей команде при оплате.',
+    id: 'Kirim kata SUNDAY ke kami di Instagram, kami akan membalas dengan diskon 10% untuk tagihan Anda dan satu minuman Pelepas Dahaga gratis. Tunjukkan pesannya ke tim kami saat membayar.',
+    ja: 'Instagramで「SUNDAY」とメッセージを送っていただくと、お会計10%オフとさっぱり系ドリンク1杯無料をお返事でお届けします。お会計の際にメッセージをお見せください。',
+    ko: 'Instagram으로 "SUNDAY"라고 메시지를 보내주시면 계산 금액 10% 할인과 갈증 해소 음료 1잔 무료 혜택을 답장으로 보내드려요. 계산하실 때 메시지를 보여주세요.',
+    ar: 'أرسل لنا كلمة SUNDAY على إنستغرام وسنرد عليك بخصم 10% على فاتورتك ومشروب ترطيب مجاني. أظهر الرسالة لفريقنا عند الدفع.',
   },
   followCta: {
     en: 'Open Instagram',
@@ -154,13 +154,13 @@ const DEFAULT_LABELS = {
     ar: 'افتح إنستغرام',
   },
   followScan: {
-    en: 'Scan with your phone camera',
+    en: '10% off and a free Hydrate\nScan with your phone camera',
     zh: '用手机相机扫一扫',
-    ru: 'Наведите камеру телефона',
-    id: 'Pindai dengan kamera ponsel',
-    ja: 'スマホのカメラで読み取ってください',
-    ko: '휴대폰 카메라로 스캔하세요',
-    ar: 'امسح الرمز بكاميرا هاتفك',
+    ru: 'Скидка 10% и напиток в подарок\nНаведите камеру телефона',
+    id: 'Diskon 10% dan minuman gratis\nPindai dengan kamera ponsel',
+    ja: 'お会計10%オフとドリンク1杯無料\nスマホのカメラで読み取ってください',
+    ko: '10% 할인과 음료 1잔 무료\n휴대폰 카메라로 스캔하세요',
+    ar: 'خصم 10% ومشروب مجاني\nامسح الرمز بكاميرا هاتفك',
   },
   // Dietary / preparation notes. Deliberately NO English default: these
   // switch on language by language, so a language shows the note only once
@@ -328,7 +328,7 @@ async function main() {
 
   // Instagram card: the profile link is Site settings' (Contact and links),
   // one place for every site. The QR code for the sideways iPad is drawn here,
-  // once, as a small SVG (Ink on Salt), so the page needs no QR library.
+  // once, as a small SVG (Ink on a clear ground, so the rail's Sand shows through), so the page needs no QR library.
   const instagram = /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/.test(settings?.instagram || '')
     ? settings.instagram
     : INSTAGRAM_FALLBACK
@@ -337,7 +337,7 @@ async function main() {
   urls.rednote = rednote
   const qr = (url) => QRCode.toString(url, {
     type: 'svg', margin: 0, errorCorrectionLevel: 'M',
-    color: { dark: '#121212', light: '#efe9e3' },
+    color: { dark: '#121212', light: '#0000' },
   })
   // One QR per platform: followQr.instagram for every language, .rednote for zh.
   const followQr = { instagram: await qr(instagram), rednote: await qr(rednote) }
